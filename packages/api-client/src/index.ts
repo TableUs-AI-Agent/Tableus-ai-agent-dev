@@ -220,6 +220,9 @@ export function createTableUsApi(client: ApiClient) {
     savePushToken: (token: string) => client.put<{ token: string }>("/api/v1/me/push-token", { token }),
     removePushToken: (token: string) =>
       client.delete<{ deleted: boolean }>("/api/v1/me/push-token", { token }),
+    /** App Review only: trades the reviewer's fixed code for a sign-in token hash. */
+    reviewSignIn: (email: string, code: string) =>
+      client.post<Schemas["ReviewSignInOut"]>("/api/v1/review-sign-in", { email, code }),
     resolveLocation: (query: string) =>
       client.post<ResolvedLocation>("/api/v1/locations/resolve", { query }),
     listPlans: () => client.get<PlanSummary[]>("/api/v1/plans"),

@@ -26,10 +26,14 @@ Five real groups use TableUs to pick a real dinner, and say they'd use it again.
    real-app references were pulled yet; check the screens against them once
    either is connected. Checked at the largest Dynamic Type size and on
    Android at 200% font size.
-5. **Friends test.** Deploy to staging and invite five groups Brian knows. Learn
-   what works from conversations and plain database counts.
+5. ~~**Friends test.** Deploy to staging and invite five groups Brian knows. Learn
+   what works from conversations and plain database counts.~~ Dropped on
+   December 3, 2026: Brian chose to launch on the App Store directly.
+6. **App Store launch** (started December 3, 2026). Production environment,
+   App Review sign-in, store listing and screenshots, TestFlight, then
+   submission. iOS first; Play later.
 
-## Later, only if the friends test earns it
+## Later
 
-Remembering tastes across plans, recurring groups, reservation links, App Store
-and Play distribution, and production hosting.
+Remembering tastes across plans, recurring groups, reservation links and Play
+distribution.

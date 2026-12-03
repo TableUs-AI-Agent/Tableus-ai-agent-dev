@@ -243,6 +243,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/review-sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Sign In
+         * @description Sign in Apple's reviewer without an emailed code. Off unless configured.
+         */
+        post: operations["review_sign_in_api_v1_review_sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -334,6 +354,14 @@ export interface components {
         /** Envelope[PushTokenIn] */
         Envelope_PushTokenIn_: {
             data: components["schemas"]["PushTokenIn"];
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            };
+        };
+        /** Envelope[ReviewSignInOut] */
+        Envelope_ReviewSignInOut_: {
+            data: components["schemas"]["ReviewSignInOut"];
             /** Meta */
             meta?: {
                 [key: string]: unknown;
@@ -583,6 +611,18 @@ export interface components {
              * @default
              */
             query: string;
+        };
+        /** ReviewSignInIn */
+        ReviewSignInIn: {
+            /** Code */
+            code: string;
+            /** Email */
+            email: string;
+        };
+        /** ReviewSignInOut */
+        ReviewSignInOut: {
+            /** Token Hash */
+            token_hash: string;
         };
         /** ShareTokenOut */
         ShareTokenOut: {
@@ -1239,6 +1279,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_PlanOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_sign_in_api_v1_review_sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewSignInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ReviewSignInOut_"];
                 };
             };
             /** @description Validation Error */

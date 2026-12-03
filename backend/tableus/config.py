@@ -31,6 +31,12 @@ class Settings(BaseSettings):
     # Ceilings on new plans per rolling day, so open sign-up keeps paid calls bounded.
     plans_per_person_per_day: int = Field(default=5, gt=0)
     plans_per_day: int = Field(default=40, gt=0)
+    # App Review sign-in: one address that accepts one fixed code. Leave both
+    # empty except while a build is in review. See tableus/review.py.
+    tableus_review_email: str = Field(default="", repr=False)
+    tableus_review_code: SecretStr = Field(default=SecretStr(""), repr=False)
+    # Where the reviewer's sample plan is set.
+    tableus_review_location: str = "Mission District, San Francisco, CA"
 
     tableus_provider_mode: Literal["deterministic", "live"] = "deterministic"
     tableus_places_provider_mode: Literal["deterministic", "live"] | None = None

@@ -500,3 +500,92 @@ async def test_fixture_places_have_no_photo_link(client: AsyncClient) -> None:
     place = response.json()["data"]["candidates"][0]["place"]
     assert place["photo_url"] is None
     assert place["photo_credits"] == []
+
+
+async def test_review_sign_in_is_off_unless_configured(client: AsyncClient) -> None:
+    response = await client.post(
+        "/api/v1/review-sign-in", json={"email": "review@example.com", "code": "123456"}
+    )
+    assert response.status_code == 404
+
+
+async def test_review_sign_in_seeds_one_open_sample_plan(client: AsyncClient, monkeypatch) -> None:
+    from pydantic import SecretStr
+
+    from tableus import review
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "tableus_review_email", "Review@Example.com")
+    monkeypatch.setattr(settings, "tableus_review_code", SecretStr("246810"))
+    issued: list[str] = []
+
+    async def issue_sign_in(email: str) -> tuple[str, str]:
+        issued.append(email)
+        return "review-subject", "hashed-token"
+
+    monkeypatch.setattr(review, "issue_sign_in", issue_sign_in)
+    body = {"email": " review@example.com ", "code": "246810"}
+
+    wrong = await client.post("/api/v1/review-sign-in", json={**body, "code": "135791"})
+    assert wrong.status_code == 401
+    assert issued == []
+
+    first = await client.post("/api/v1/review-sign-in", json=body)
+    assert first.status_code == 200, first.text
+    assert first.json()["data"] == {"token_hash": "hashed-token"}
+    assert issued == ["review@example.com"]
+    again = await client.post("/api/v1/review-sign-in", json=body)
+    assert again.status_code == 200
+
+    plans = (await client.get("/api/v1/plans", headers=as_user("review-subject"))).json()["data"]
+    assert len(plans) == 1
+    plan = (
+        await client.get(f"/api/v1/plans/{plans[0]['id']}", headers=as_user("review-subject"))
+    ).json()["data"]
+    assert plan["title"] == review.SAMPLE_TITLE
+    assert len(plan["participants"]) == 2
+    # Two people are in, so the reviewer can ask for picks straight away.
+    picks = await client.post(
+        f"/api/v1/plans/{plan['id']}/recommendations", headers=as_user("review-subject"), json={}
+    )
+    assert picks.status_code == 200, picks.text
+    assert picks.json()["data"]["candidates"]
+
+    # Once the sample is decided, the next sign-in starts a fresh one.
+    async with SessionFactory() as session:
+        stored = await session.get(Plan, plan["id"])
+        assert stored is not None
+        stored.status = "finalized"
+        await session.commit()
+    await client.post("/api/v1/review-sign-in", json=body)
+    plans = (await client.get("/api/v1/plans", headers=as_user("review-subject"))).json()["data"]
+    assert len(plans) == 2
+
+
+async def test_review_sign_in_creates_the_user_then_issues_a_link(monkeypatch) -> None:
+    import httpx
+    from pydantic import SecretStr
+
+    from tableus import review
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "supabase_url", "https://example.supabase.co")
+    monkeypatch.setattr(settings, "supabase_service_role_key", SecretStr("service"))
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path.endswith("/admin/users"):
+            return httpx.Response(422, json={"error_code": "email_exists"})
+        return httpx.Response(200, json={"id": "user-1", "hashed_token": "hash-1"})
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        review.httpx, "AsyncClient",
+        lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs),
+    )
+    assert await review.issue_sign_in("review@example.com") == ("user-1", "hash-1")
+    assert [request.url.path for request in seen] == [
+        "/auth/v1/admin/users", "/auth/v1/admin/generate_link"
+    ]
+    assert seen[1].headers["Authorization"] == "Bearer service"
