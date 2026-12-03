@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SpotTile, type Spot } from "@/components/art";
 import { Body, Button, ErrorText, Field, Footnote, IconTile, Title, useLargeText } from "@/components/ui";
-import { DEMO_PEOPLE } from "@/lib/api";
+import { api, DEMO_PEOPLE } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { space, tiles, usePalette } from "@/theme";
@@ -107,9 +107,11 @@ function EmailCode({ onBack }: { onBack: () => void }) {
     setBusy(true);
     setError(null);
     const { error: failure } = await supabase.auth.verifyOtp({ email: sentTo, token: code.trim(), type: "email" });
-    setBusy(false);
     // On success the session listener moves the person on to setup or their plans.
-    if (failure) setError("That code didn't work. Check the latest email, or send a new code.");
+    if (failure && !(await signInForReview(sentTo, code.trim()))) {
+      setError("That code didn't work. Check the latest email, or send a new code.");
+    }
+    setBusy(false);
   }
 
   if (!sentTo) {
@@ -158,6 +160,20 @@ function EmailCode({ onBack }: { onBack: () => void }) {
       <Button label="Use a different email" kind="quiet" onPress={() => { setSentTo(null); setCode(""); }} />
     </View>
   );
+}
+
+/**
+ * Apple's reviewer can't read our email, so the API accepts one fixed address and code
+ * while a build is in review. It's tried only after a normal code fails.
+ */
+async function signInForReview(email: string, code: string): Promise<boolean> {
+  try {
+    const { token_hash } = await api.reviewSignIn(email, code);
+    const { error } = await supabase.auth.verifyOtp({ token_hash, type: "magiclink" });
+    return !error;
+  } catch {
+    return false;
+  }
 }
 
 function DemoPicker() {

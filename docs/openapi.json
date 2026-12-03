@@ -211,6 +211,23 @@
         "title": "Envelope[PushTokenIn]",
         "type": "object"
       },
+      "Envelope_ReviewSignInOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReviewSignInOut"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[ReviewSignInOut]",
+        "type": "object"
+      },
       "Envelope_ShareTokenOut_": {
         "properties": {
           "data": {
@@ -834,6 +851,41 @@
           }
         },
         "title": "RecommendationIn",
+        "type": "object"
+      },
+      "ReviewSignInIn": {
+        "properties": {
+          "code": {
+            "maxLength": 64,
+            "minLength": 6,
+            "title": "Code",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "code"
+        ],
+        "title": "ReviewSignInIn",
+        "type": "object"
+      },
+      "ReviewSignInOut": {
+        "properties": {
+          "token_hash": {
+            "title": "Token Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token_hash"
+        ],
+        "title": "ReviewSignInOut",
         "type": "object"
       },
       "ShareTokenOut": {
@@ -2264,6 +2316,48 @@
           }
         },
         "summary": "Vote",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/api/v1/review-sign-in": {
+      "post": {
+        "description": "Sign in Apple's reviewer without an emailed code. Off unless configured.",
+        "operationId": "review_sign_in_api_v1_review_sign_in_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewSignInIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ReviewSignInOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Sign In",
         "tags": [
           "v1"
         ]
