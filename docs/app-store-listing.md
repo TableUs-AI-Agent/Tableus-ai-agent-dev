@@ -12,9 +12,9 @@ marked **if #25 ships**.
   #33 the app has no way to report or remove people, which App Review asks
   for (guideline 1.2) when people see each other's content.
 - `www.table-us.com/support` and `/privacy` must be live on production.
-- Update the privacy page: it still says "early beta with a small group", and
-  it doesn't mention push notification tokens or reports. If #25 ships, it
-  must also stop saying "we don't use analytics" (#25 rewrites that line).
+- The privacy page is updated in this PR (no more "early beta"; it now covers
+  push tokens, reports and the plan area). If #25 ships, its privacy change
+  replaces the "we don't use analytics" line; check the two merge cleanly.
 - Set `TABLEUS_REVIEW_EMAIL` and `TABLEUS_REVIEW_CODE` on the production API
   and put the same values in the App Review sign-in fields. Unset them after
   approval.
