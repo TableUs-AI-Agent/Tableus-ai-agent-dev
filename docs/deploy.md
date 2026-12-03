@@ -58,13 +58,18 @@ The API reads only what `backend/tableus/config.py` defines. Production sets:
 - `PLANS_PER_PERSON_PER_DAY` and `PLANS_PER_DAY` matching staging (the
   defaults are 5 and 40)
 - `SENTRY_DSN`
+- For App Review only: `TABLEUS_REVIEW_EMAIL` and `TABLEUS_REVIEW_CODE` (the
+  values typed into App Store Connect's sign-in fields), and optionally
+  `TABLEUS_REVIEW_LOCATION`. Unset them after approval. Needs #32.
 
 The Vercel project sets `TABLEUS_DEPLOY_ENV=production`, `NEXT_PUBLIC_API_URL`
 and `TABLEUS_API_ORIGIN` (`https://api.table-us.com`), `NEXT_PUBLIC_SUPABASE_URL`,
 `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_LINK_ORIGIN=https://links.table-us.com`,
 `APPLE_TEAM_ID`, the two telemetry modes (`production`) and the Sentry DSN.
 The EAS `production` environment sets `EXPO_PUBLIC_API_URL`,
-`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Push
+notifications need an APNs key in the EAS iOS credentials for
+`com.tableus.app` (`eas credentials`), and an FCM key for Android.
 
 ## Setting up production once
 
@@ -90,3 +95,7 @@ The EAS `production` environment sets `EXPO_PUBLIC_API_URL`,
    `staging` (Vercel) and `api` (Railway).
 8. Build new `staging` phone builds; older ones still open links on
    www.table-us.com, which is now production.
+9. Check that www.table-us.com/support and /privacy load, and that
+   links.table-us.com serves the Apple app site association file, before
+   building the `production` phone build for App Store review
+   (`docs/app-store-listing.md`).
