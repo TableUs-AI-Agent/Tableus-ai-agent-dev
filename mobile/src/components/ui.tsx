@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { SymbolView, type SFSymbol } from "expo-symbols";
+import type { SFSymbol } from "expo-symbols";
 import { Children, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -7,6 +7,7 @@ import {
   ScrollView,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type TextInputProps,
   type ViewStyle,
@@ -14,13 +15,26 @@ import {
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 
 import { initials } from "@/lib/format";
-import { avatarTint, elevation, fonts, radius, space, usePalette, type Palette } from "@/theme";
+import { avatarTint, elevation, fonts, LARGE_TEXT, radius, space, textScale, usePalette, type Palette } from "@/theme";
+
+import { Icon } from "./icon";
+
+export { Icon };
 
 const PRESS = { duration: 120, easing: Easing.bezier(0.23, 1, 0.32, 1) };
 
-/** Root scroller for every screen: content can scroll under the large title. */
+/** True when the system text size is big enough that side-by-side layouts no longer fit. */
+export function useLargeText() {
+  return useWindowDimensions().fontScale > LARGE_TEXT;
+}
+
+/**
+ * Root scroller for every screen: content can scroll under the large title.
+ * At large text sizes the footer scrolls with the content instead of covering it.
+ */
 export function Screen({ children, footer, padded = true }: { children: ReactNode; footer?: ReactNode; padded?: boolean }) {
   const palette = usePalette();
+  const large = useLargeText();
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
       <ScrollView
@@ -30,8 +44,9 @@ export function Screen({ children, footer, padded = true }: { children: ReactNod
         contentContainerStyle={{ padding: padded ? space.md : 0, paddingBottom: space.xxl * 2, gap: space.lg }}
       >
         {children}
+        {large ? <View style={{ paddingHorizontal: padded ? 0 : space.lg }}>{footer}</View> : null}
       </ScrollView>
-      {footer}
+      {large ? null : footer}
     </View>
   );
 }
@@ -39,6 +54,7 @@ export function Screen({ children, footer, padded = true }: { children: ReactNod
 /** A bottom bar for the one primary action, so it stays in thumb reach above the home indicator. */
 export function Footer({ children }: { children: ReactNode }) {
   const palette = usePalette();
+  if (useLargeText()) return <View style={{ gap: space.sm }}>{children}</View>;
   return (
     <View style={{
       paddingHorizontal: space.md, paddingTop: space.sm + space.xs, paddingBottom: space.xl,
@@ -52,7 +68,7 @@ export function Footer({ children }: { children: ReactNode }) {
 export function Title({ children, size = 44 }: { children: ReactNode; size?: number }) {
   const palette = usePalette();
   return (
-    <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: size, lineHeight: size * 0.95, color: palette.text }}>
+    <Text accessibilityRole="header" maxFontSizeMultiplier={textScale.display} style={{ fontFamily: fonts.display, fontSize: size, lineHeight: size * 0.95, color: palette.text }}>
       {children}
     </Text>
   );
@@ -158,7 +174,7 @@ export function Button({ label, onPress, busy, disabled, kind = "primary", icon,
       }}
     >
       {busy ? <ActivityIndicator color={ink} /> : icon ? <Icon name={icon} fallback="" size={large ? 18 : 15} color={ink} weight="semibold" /> : null}
-      <Text style={{ fontSize: large ? 17 : 15, fontWeight: "600", color: ink }}>{label}</Text>
+      <Text maxFontSizeMultiplier={textScale.control} style={{ flexShrink: 1, textAlign: "center", fontSize: large ? 17 : 15, fontWeight: "600", color: ink }}>{label}</Text>
     </PressScale>
   );
 }
@@ -221,7 +237,7 @@ export function Chip({ label, selected, onPress, icon }: { label: string; select
       }}
     >
       {selected ? <Icon name="checkmark" fallback="✓" size={13} color={ink} weight="bold" /> : icon ? <Icon name={icon} fallback="" size={14} color={palette.secondary} /> : null}
-      <Text style={{ fontSize: 15, fontWeight: "500", color: ink }}>{label}</Text>
+      <Text maxFontSizeMultiplier={textScale.control} style={{ flexShrink: 1, fontSize: 15, fontWeight: "500", color: ink }}>{label}</Text>
     </PressScale>
   );
 }
@@ -235,7 +251,7 @@ export function Avatar({ name, size = 36, badge }: { name: string; size?: number
         width: size, height: size, borderRadius: size / 2, backgroundColor: tint.fill,
         alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: palette.surface,
       }}>
-        <Text style={{ fontSize: size * 0.38, fontWeight: "700", color: tint.ink }}>{initials(name)}</Text>
+        <Text maxFontSizeMultiplier={textScale.fixed} style={{ fontSize: size * 0.38, fontWeight: "700", color: tint.ink }}>{initials(name)}</Text>
       </View>
       {badge ? (
         <View style={{
@@ -267,29 +283,10 @@ export function AvatarStack({ names, size = 28, max = 4 }: { names: string[]; si
           marginLeft: -size / 3, width: size, height: size, borderRadius: size / 2, backgroundColor: palette.fill,
           borderWidth: 2, borderColor: palette.surface, alignItems: "center", justifyContent: "center",
         }}>
-          <Text style={{ fontSize: size * 0.36, fontWeight: "700", color: palette.secondary }}>+{extra}</Text>
+          <Text maxFontSizeMultiplier={textScale.fixed} style={{ fontSize: size * 0.36, fontWeight: "700", color: palette.secondary }}>+{extra}</Text>
         </View>
       ) : null}
     </View>
-  );
-}
-
-export function Icon({ name, fallback, size = 22, color, weight }: {
-  name: SFSymbol;
-  fallback: string;
-  size?: number;
-  color?: string;
-  weight?: "regular" | "medium" | "semibold" | "bold" | "heavy" | "black";
-}) {
-  const palette = usePalette();
-  return (
-    <SymbolView
-      name={name}
-      size={size}
-      weight={weight}
-      tintColor={color ?? palette.text}
-      fallback={fallback ? <Text style={{ fontSize: size * 0.8, color: color ?? palette.text }}>{fallback}</Text> : null}
-    />
   );
 }
 
@@ -375,19 +372,46 @@ export function ListRow({ icon, tint, title, detail, value, onPress, destructive
   );
 }
 
-/** A small rounded label with an icon, for plan status and similar states. */
-export function Pill({ icon, label, tone = "neutral" }: { icon?: SFSymbol; label: string; tone?: "neutral" | "accent" | "butter" | "success" }) {
+/**
+ * A small rounded label with an icon, for plan status and similar states.
+ * "onArt" is the white chip that sits on a photo or illustration, like a status badge on a poster.
+ */
+export function Pill({ icon, label, tone = "neutral", iconColor }: {
+  icon?: SFSymbol;
+  label: string;
+  tone?: "neutral" | "accent" | "butter" | "success" | "onArt";
+  iconColor?: string;
+}) {
   const palette = usePalette();
   const colors = {
     neutral: { fill: palette.fill, ink: palette.secondary },
     accent: { fill: palette.accentTint, ink: palette.accent },
     butter: { fill: palette.butter, ink: palette.onButter },
     success: { fill: palette.successTint, ink: palette.success },
+    // Art stays daylight in both themes, so its chip does too.
+    onArt: { fill: "rgba(255, 255, 255, 0.94)", ink: "#17301F" },
   }[tone];
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start", backgroundColor: colors.fill, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 }}>
-      {icon ? <Icon name={icon} fallback="" size={12} color={colors.ink} weight="semibold" /> : null}
-      <Text style={{ fontSize: 13, fontWeight: "600", color: colors.ink }}>{label}</Text>
+    <View style={{
+      flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start", backgroundColor: colors.fill,
+      borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4,
+      boxShadow: tone === "onArt" ? "0 1px 6px rgba(23, 48, 31, 0.18)" : undefined,
+    }}>
+      {icon ? <Icon name={icon} fallback="" size={12} color={iconColor ?? colors.ink} weight="semibold" /> : null}
+      <Text maxFontSizeMultiplier={textScale.control} style={{ flexShrink: 1, fontSize: 13, fontWeight: "600", color: colors.ink }}>{label}</Text>
+    </View>
+  );
+}
+
+/** One fact with its symbol, for the scannable rows under a title (place, people, time). */
+export function Meta({ icon, label, color, strong = false }: { icon: SFSymbol; label: string; color?: string; strong?: boolean }) {
+  const palette = usePalette();
+  const large = useLargeText();
+  const ink = color ?? palette.secondary;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 }}>
+      <Icon name={icon} fallback="" size={13} color={ink} />
+      <Text numberOfLines={large ? 3 : 1} maxFontSizeMultiplier={textScale.label} style={{ flexShrink: 1, fontSize: 14, fontWeight: strong ? "600" : "400", color: ink, fontVariant: ["tabular-nums"] }}>{label}</Text>
     </View>
   );
 }
@@ -402,7 +426,7 @@ export function CancelButton({ onPress }: { onPress: () => void }) {
   const palette = usePalette();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} hitSlop={12}>
-      {({ pressed }) => <Text style={{ fontSize: 17, color: palette.accent, opacity: pressed ? 0.5 : 1 }}>Cancel</Text>}
+      {({ pressed }) => <Text maxFontSizeMultiplier={textScale.fixed} style={{ fontSize: 17, color: palette.accent, opacity: pressed ? 0.5 : 1 }}>Cancel</Text>}
     </Pressable>
   );
 }
