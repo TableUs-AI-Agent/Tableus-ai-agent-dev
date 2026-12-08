@@ -13,9 +13,9 @@ set -euo pipefail
 env="${1:-}"
 apply="${2:-}"
 case "$env" in
-  staging) ref="mrwdhdeubdiiydmmvlda" ;;
-  # Set when the "TableUs Production" project exists.
-  production) ref="" ;;
+  # Set when the new free "TableUs Staging" project exists.
+  staging) ref="" ;;
+  production) ref="mrwdhdeubdiiydmmvlda" ;;
   *) echo "usage: scripts/migrate.sh staging|production [--apply]" >&2; exit 2 ;;
 esac
 [ -n "$ref" ] || { echo "No Supabase project is set for $env yet." >&2; exit 1; }

@@ -17,15 +17,16 @@ export const HOSTED_ENVIRONMENTS = {
     webOrigin: "https://staging.table-us.com",
     linkHost: "staging.table-us.com",
     apiOrigin: "https://api-staging-3795.up.railway.app",
-    supabaseOrigin: "https://mrwdhdeubdiiydmmvlda.supabase.co",
+    // Set once the new free "TableUs Staging" project exists. Until then
+    // staging web builds fail the origin check on purpose.
+    supabaseOrigin: "",
   },
   production: {
     webOrigin: "https://www.table-us.com",
     linkHost: "links.table-us.com",
     apiOrigin: "https://api.table-us.com",
-    // Set once the "TableUs Production" Supabase project exists. Until then
-    // production web builds fail the origin check on purpose.
-    supabaseOrigin: "",
+    // The project that ran staging until the App Store launch (Dec 2026).
+    supabaseOrigin: "https://mrwdhdeubdiiydmmvlda.supabase.co",
   },
 } as const;
 

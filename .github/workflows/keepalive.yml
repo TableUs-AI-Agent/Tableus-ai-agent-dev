@@ -1,0 +1,23 @@
+name: Production keepalive
+
+# Production runs on Supabase's Free plan, which pauses a project after a week
+# without activity. A daily database query through the production API and one
+# Supabase Auth request keep it awake. Staging is left to pause; unpause it
+# from the Supabase dashboard when you need it.
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query the production database through the API
+        run: curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 30 https://api.table-us.com/health/ready
+      - name: Call Supabase Auth
+        run: curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 30 --output /dev/null https://mrwdhdeubdiiydmmvlda.supabase.co/auth/v1/.well-known/jwks.json

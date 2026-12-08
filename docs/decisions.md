@@ -25,6 +25,10 @@ prior log is in git history at `4a944e1`.
   Railway and Supabase project, and production only deploys a commit staging is
   already running (`docs/deploy.md`). Separate projects, not environments in one
   project, so a mistyped command can't reach the other one.
+- **Production on Supabase Free** (Dec 7, 2026). Brian chose not to pay for
+  Pro. Production took over the existing staging project, which already had
+  working email sign-in, and staging moved to a new Free project. Production
+  is kept awake by a daily ping and has no backups.
 - **`/api/v1` with a generated client.** Web and mobile share only the API
   client and domain helpers, never UI.
 - **The AI can only pick real places.** Gemini returns candidate keys from an
