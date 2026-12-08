@@ -6,7 +6,7 @@ import { webApiOrigin } from "./app/lib/runtime-config";
 import { FRAME_PROTECTION_HEADERS, FRAME_PROTECTION_SOURCE, PRIVATE_JOIN_HEADERS, PRIVATE_JOIN_SOURCE } from "./app/lib/security-headers";
 
 // Hosted builds name their environment and must use exactly its origins, so a
-// staging build can never point at production data or the reverse.
+// misconfigured build can never point at the wrong API or Supabase project.
 if (process.env.VERCEL === "1") {
   const deployEnv = hostedEnvironment(process.env.TABLEUS_DEPLOY_ENV);
   const expected = HOSTED_ENVIRONMENTS[deployEnv];

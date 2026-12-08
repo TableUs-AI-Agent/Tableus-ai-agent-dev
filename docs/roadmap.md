@@ -29,9 +29,9 @@ Five real groups use TableUs to pick a real dinner, and say they'd use it again.
 5. **Friends test.** Deploy to staging and invite five groups Brian knows. Learn
    what works from conversations and plain database counts.
 6. **Production environment** (repo prep on `codex/production-environment`;
-   accounts and cutover wait for Brian). A separate production stack before
-   anyone beyond friends uses TableUs, with www.table-us.com moving to it and
-   staging moving to staging.table-us.com. See [deploy.md](deploy.md).
+   account steps wait for Brian). The staging stack becomes production for the
+   App Store launch, on Supabase Free, with no separate staging for now. See
+   [deploy.md](deploy.md).
 
 ## Later, only if the friends test earns it
 

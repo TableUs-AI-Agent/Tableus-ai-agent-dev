@@ -9,23 +9,15 @@ export const PUBLIC_POLICY_LINKS = {
 } as const;
 
 /**
- * Public, non-secret trust anchors for hosted clients, one set per
- * environment. Hosted web builds must match their environment's set exactly.
+ * Public, non-secret trust anchors for hosted clients. Hosted web builds must
+ * match their environment's set exactly. There is only production for now; a
+ * staging entry can come back when TableUs needs one (docs/deploy.md).
  */
 export const HOSTED_ENVIRONMENTS = {
-  staging: {
-    webOrigin: "https://staging.table-us.com",
-    linkHost: "staging.table-us.com",
-    apiOrigin: "https://api-staging-3795.up.railway.app",
-    // Set once the new free "TableUs Staging" project exists. Until then
-    // staging web builds fail the origin check on purpose.
-    supabaseOrigin: "",
-  },
   production: {
     webOrigin: "https://www.table-us.com",
     linkHost: "links.table-us.com",
     apiOrigin: "https://api.table-us.com",
-    // The project that ran staging until the App Store launch (Dec 2026).
     supabaseOrigin: "https://mrwdhdeubdiiydmmvlda.supabase.co",
   },
 } as const;
@@ -33,8 +25,8 @@ export const HOSTED_ENVIRONMENTS = {
 export type HostedEnvironment = keyof typeof HOSTED_ENVIRONMENTS;
 
 export function hostedEnvironment(value: string | undefined): HostedEnvironment {
-  if (value === "staging" || value === "production") return value;
-  throw new Error("TABLEUS_DEPLOY_ENV must be staging or production");
+  if (value === "production") return value;
+  throw new Error("TABLEUS_DEPLOY_ENV must be production");
 }
 
 export const PUBLIC_RUNTIME_POLICY = {

@@ -45,10 +45,10 @@ test("incorporated Google policies use public HTTPS origins", () => {
 });
 
 test("hosted public runtime origins are exact source-controlled trust anchors", () => {
-  const api = HOSTED_ENVIRONMENTS.staging.apiOrigin;
+  const api = HOSTED_ENVIRONMENTS.production.apiOrigin;
   assert.equal(requireExactHttpsOrigin(api, api, "API origin"), api);
   for (const value of [
-    "http://api-staging-3795.up.railway.app",
+    "http://api.table-us.com",
     "https://attacker.example",
     `${api}/private`,
     `${api}?redirect=https://attacker.example`,
@@ -58,13 +58,9 @@ test("hosted public runtime origins are exact source-controlled trust anchors", 
   }
 });
 
-test("staging and production never share a hosted origin", () => {
-  const { staging, production } = HOSTED_ENVIRONMENTS;
-  for (const key of ["webOrigin", "linkHost", "apiOrigin", "supabaseOrigin"] as const) {
-    assert.notEqual(staging[key], production[key], key);
-  }
+test("hosted builds must name production", () => {
   assert.equal(hostedEnvironment("production"), "production");
-  for (const value of [undefined, "", "prod", "Production"]) {
+  for (const value of [undefined, "", "prod", "Production", "staging"]) {
     assert.throws(() => hostedEnvironment(value), /TABLEUS_DEPLOY_ENV/);
   }
 });

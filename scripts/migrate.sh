@@ -2,21 +2,19 @@
 # Show, then optionally apply, the Alembic migrations an environment is missing.
 # See docs/deploy.md.
 #
-#   scripts/migrate.sh staging|production            print the pending SQL
-#   scripts/migrate.sh staging|production --apply    run it
+#   scripts/migrate.sh production            print the pending SQL
+#   scripts/migrate.sh production --apply    run it
 #
 # The SQL comes from this checkout, so run it from the commit you are about to
 # deploy. It runs through the Supabase Management API as postgres, linked in a
-# throwaway directory so the two projects can't be mixed up.
+# throwaway directory so it never touches a project linked elsewhere.
 set -euo pipefail
 
 env="${1:-}"
 apply="${2:-}"
 case "$env" in
-  # Set when the new free "TableUs Staging" project exists.
-  staging) ref="" ;;
   production) ref="mrwdhdeubdiiydmmvlda" ;;
-  *) echo "usage: scripts/migrate.sh staging|production [--apply]" >&2; exit 2 ;;
+  *) echo "usage: scripts/migrate.sh production [--apply]" >&2; exit 2 ;;
 esac
 [ -n "$ref" ] || { echo "No Supabase project is set for $env yet." >&2; exit 1; }
 

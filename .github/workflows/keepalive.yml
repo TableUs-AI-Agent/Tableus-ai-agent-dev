@@ -2,8 +2,7 @@ name: Production keepalive
 
 # Production runs on Supabase's Free plan, which pauses a project after a week
 # without activity. A daily database query through the production API and one
-# Supabase Auth request keep it awake. Staging is left to pause; unpause it
-# from the Supabase dashboard when you need it.
+# Supabase Auth request keep it awake.
 
 on:
   schedule:
