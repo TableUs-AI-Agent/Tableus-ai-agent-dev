@@ -89,7 +89,12 @@ domains already work. Brian does these steps; they need his accounts.
    pinging api.table-us.com once it is on `main`.
 6. EAS: set the `production` environment's variables and add the APNs key,
    then build with `--profile production`.
-7. Check that www.table-us.com/support and /privacy load and that
+7. Google Cloud billing was paused in December 2026, so
+   `TABLEUS_PLACES_PROVIDER_MODE` and `TABLEUS_AI_PROVIDER_MODE` are set to
+   `deterministic` on the API as a stopgap. Once billing is back, set both to
+   `live` (or remove them, since `TABLEUS_PROVIDER_MODE=live` covers both) and
+   check one real plan before submitting. Review must see real places.
+8. Check that www.table-us.com/support and /privacy load and that
    links.table-us.com serves the Apple app site association file before
    submitting (`docs/app-store-listing.md`).
 
