@@ -29,9 +29,10 @@ Five real groups use TableUs to pick a real dinner, and say they'd use it again.
 5. ~~**Friends test.** Deploy to staging and invite five groups Brian knows. Learn
    what works from conversations and plain database counts.~~ Dropped on
    December 3, 2026: Brian chose to launch on the App Store directly.
-6. **App Store launch** (started December 3, 2026). Production environment,
-   App Review sign-in, store listing and screenshots, TestFlight, then
-   submission. iOS first; Play later.
+6. **App Store launch** (started December 3, 2026). Production is live as of
+   December 8 (the old staging stack, on Supabase Free, with no separate
+   staging; see [deploy.md](deploy.md)). Next: App Review sign-in, store
+   listing and screenshots, TestFlight, then submission. iOS first; Play later.
 
 ## Later
 
