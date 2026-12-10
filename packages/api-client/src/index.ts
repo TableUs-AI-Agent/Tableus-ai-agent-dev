@@ -205,6 +205,7 @@ export type PlaceDetails = Schemas["PlaceOut"];
 export type ResolvedLocation = Schemas["LocationOut"];
 export type Constraints = Schemas["ConstraintsIn"];
 export type NewPlan = Schemas["PlanCreateIn"];
+export type ReportReason = Schemas["ReportIn"]["reason"];
 
 type ApiClient = ReturnType<typeof createApiClient>;
 
@@ -227,6 +228,11 @@ export function createTableUsApi(client: ApiClient) {
     getPlan: (id: string) => client.get<Plan>(plan(id)),
     planRevision: (id: string) => client.get<{ updated_at: string }>(`${plan(id)}/revision`),
     deletePlan: (id: string) => client.delete<{ deleted: boolean }>(plan(id)),
+    leavePlan: (id: string) => client.post<{ deleted: boolean }>(`${plan(id)}/leave`),
+    removePerson: (id: string, profileId: string) =>
+      client.delete<Plan>(`${plan(id)}/participants/${encodeURIComponent(profileId)}`),
+    reportPlan: (id: string, body: Schemas["ReportIn"]) =>
+      client.post<Schemas["ReportOut"]>(`${plan(id)}/reports`, body),
     joinPlan: (id: string, shareToken: string) =>
       client.post<Plan>(`${plan(id)}/join`, { share_token: shareToken }),
     saveConstraints: (id: string, body: Constraints) =>

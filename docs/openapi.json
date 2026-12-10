@@ -211,6 +211,23 @@
         "title": "Envelope[PushTokenIn]",
         "type": "object"
       },
+      "Envelope_ReportOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ReportOut"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[ReportOut]",
+        "type": "object"
+      },
       "Envelope_ShareTokenOut_": {
         "properties": {
           "data": {
@@ -834,6 +851,44 @@
           }
         },
         "title": "RecommendationIn",
+        "type": "object"
+      },
+      "ReportIn": {
+        "properties": {
+          "details": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Details",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "unwanted_person",
+              "offensive_content",
+              "spam",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ReportIn",
+        "type": "object"
+      },
+      "ReportOut": {
+        "properties": {
+          "reported": {
+            "title": "Reported",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reported"
+        ],
+        "title": "ReportOut",
         "type": "object"
       },
       "ShareTokenOut": {
@@ -1878,6 +1933,165 @@
         ]
       }
     },
+    "/api/v1/plans/{plan_id}/leave": {
+      "post": {
+        "description": "Leave a plan. An organizer hands it to the next person who joined; a plan\nwith no one else in it is deleted.",
+        "operationId": "leave_plan_api_v1_plans__plan_id__leave_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_DeletedOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leave Plan",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/api/v1/plans/{plan_id}/participants/{profile_id}": {
+      "delete": {
+        "description": "The organizer takes someone out. The invite link changes too, so they can't\nwalk straight back in with the old one.",
+        "operationId": "remove_participant_api_v1_plans__plan_id__participants__profile_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PlanOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Participant",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
     "/api/v1/plans/{plan_id}/recommendations": {
       "post": {
         "operationId": "generate_recommendations_api_v1_plans__plan_id__recommendations_post",
@@ -2031,6 +2245,91 @@
           }
         },
         "summary": "Reopen",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/api/v1/plans/{plan_id}/reports": {
+      "post": {
+        "description": "Flag a plan for Brian to look at. Only people in the plan can report it.",
+        "operationId": "report_plan_api_v1_plans__plan_id__reports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ReportOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Plan",
         "tags": [
           "v1"
         ]
