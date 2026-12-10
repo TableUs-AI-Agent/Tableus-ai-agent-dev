@@ -21,6 +21,11 @@ prior log is in git history at `4a944e1`.
 - **Keep the stack.** FastAPI and Postgres on Supabase, Next.js on Vercel, Expo
   Router, Railway for the API. A rewrite costs weeks and fixes nothing users
   would notice.
+- **Production only, on Supabase Free** (Dec 7, 2026). The staging stack
+  becomes production for the App Store launch, and there is no staging for
+  now: local runs and CI cover what it caught. Brian chose not to pay for
+  Supabase Pro, so production is kept awake by a daily ping, has no backups,
+  and migrations stay additive (`docs/deploy.md`).
 - **`/api/v1` with a generated client.** Web and mobile share only the API
   client and domain helpers, never UI.
 - **The AI can only pick real places.** Gemini returns candidate keys from an
