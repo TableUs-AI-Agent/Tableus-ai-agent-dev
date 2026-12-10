@@ -1,6 +1,7 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from main import app
 from tableus import limits, push
@@ -578,6 +579,15 @@ async def test_only_members_can_report_a_plan(client: AsyncClient) -> None:
         f"/api/v1/plans/{plan_id}/reports", headers=as_user("demo-organizer"), json=body
     )
     assert reported.json()["data"] == {"reported": True}
-    async with SessionFactory() as session:
-        stored = (await session.scalars(select(Report).where(Report.plan_id == plan_id))).all()
+    # On Postgres the API role may only insert reports, so read them back as the
+    # owner role. SQLite has no roles and its in-memory database is per engine.
+    settings = get_settings()
+    owner = create_async_engine(settings.migration_sqlalchemy_url) if settings.migration_database_url else None
+    try:
+        sessions = async_sessionmaker(owner) if owner else SessionFactory
+        async with sessions() as session:
+            stored = (await session.scalars(select(Report).where(Report.plan_id == plan_id))).all()
+    finally:
+        if owner:
+            await owner.dispose()
     assert [(item.reason, item.details) for item in stored] == [("offensive_content", "rude plan name")]
