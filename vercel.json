@@ -24,6 +24,7 @@
       "codex/mobile-android-large-text": false,
       "codex/mobile-android-large-text": false,
       "codex/mobile-design-references": false,
+      "codex/production-environment": false,
       "codex/app-store-listing": false
     }
   },

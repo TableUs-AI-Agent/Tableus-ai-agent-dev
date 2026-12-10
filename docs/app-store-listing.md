@@ -15,6 +15,9 @@ marked **if #25 ships**.
 - The privacy page is updated in this PR (no more "early beta"; it now covers
   push tokens, reports and the plan area). If #25 ships, its privacy change
   replaces the "we don't use analytics" line; check the two merge cleanly.
+- Turn place search and Gemini back on. They run on stand-in data while
+  Google Cloud billing is paused (`docs/deploy.md`); App Review must see real
+  restaurants.
 - Set `TABLEUS_REVIEW_EMAIL` and `TABLEUS_REVIEW_CODE` on the production API
   and put the same values in the App Review sign-in fields. Unset them after
   approval.
