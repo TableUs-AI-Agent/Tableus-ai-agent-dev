@@ -51,6 +51,12 @@ prior log is in git history at `4a944e1`.
   sign-in token hash; no email is sent. It also seeds an open sample plan with a
   second person so picks work. Both variables stay unset except while a build
   is in review, and the route answers 404 without them.
+- **Leave, remove and report** (Dec 3, 2026). Anyone can leave a plan; an
+  organizer who leaves hands it to the next person who joined, and the last one
+  out deletes it. The organizer can remove someone, which also changes the
+  invite link. Anyone in a plan can report it; reports land in `app.reports`
+  for Brian to read in Supabase, with no foreign keys so they outlive the plan.
+  App Review expects these for content people share with each other.
 - **Simple safeguards.** A per-user rate limit and a Google Cloud budget alert
   replace the quota, budget and replay layers.
 - **Direct account deletion.** Deleting an account removes the profile, the

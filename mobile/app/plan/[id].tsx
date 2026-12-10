@@ -1,4 +1,4 @@
-import type { Plan } from "@tableus/api-client";
+import type { Plan, ReportReason } from "@tableus/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
@@ -101,7 +101,7 @@ export default function PlanScreen() {
                   <Icon name="square.and.arrow.up" fallback="↗" size={20} />
                 </PressScale>
               ) : null}
-              {data.viewer_is_organizer ? <OrganizerMenu plan={data} /> : null}
+              <PlanMenu plan={data} />
             </View>
           ),
         }}
@@ -255,11 +255,49 @@ function shareInvite(plan: Plan) {
   Share.share(Platform.OS === "ios" ? { message, url } : { message: `${message}: ${url}` });
 }
 
-/** Rare organizer actions live behind one menu, out of the group's way. */
-function OrganizerMenu({ plan }: { plan: Plan }) {
+type MenuAction = { label: string; run: () => void; destructive?: boolean };
+
+/** Shows a short list of actions: an action sheet on iOS, an alert elsewhere. */
+function choose(title: string | undefined, actions: MenuAction[]) {
+  if (process.env.EXPO_OS === "ios") {
+    const destructive = actions.findIndex((action) => action.destructive);
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title,
+        options: [...actions.map((action) => action.label), "Cancel"],
+        cancelButtonIndex: actions.length,
+        destructiveButtonIndex: destructive >= 0 ? destructive : undefined,
+      },
+      (index) => actions[index]?.run(),
+    );
+  } else {
+    Alert.alert(title ?? "Plan options", undefined, [
+      ...actions.map((action) => ({ text: action.label, onPress: action.run, style: action.destructive ? ("destructive" as const) : ("default" as const) })),
+      { text: "Cancel", style: "cancel" as const },
+    ]);
+  }
+}
+
+const REPORT_REASONS: { label: string; reason: ReportReason }[] = [
+  { label: "Someone here shouldn’t be", reason: "unwanted_person" },
+  { label: "Offensive name or wishes", reason: "offensive_content" },
+  { label: "Spam", reason: "spam" },
+  { label: "Something else", reason: "other" },
+];
+
+/** Rare actions live behind one menu, out of the group's way. Everyone can leave or report;
+ * the organizer can also change the link, take someone out, or delete the plan. */
+function PlanMenu({ plan }: { plan: Plan }) {
   const keys = useKeys();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const me = useMe();
+  const update = useUpdate(plan.id);
+  const gone = () => {
+    queryClient.removeQueries({ queryKey: keys.plan(plan.id) });
+    queryClient.invalidateQueries({ queryKey: keys.plans });
+    router.back();
+  };
   const rotate = useMutation({
     mutationFn: () => api.newShareLink(plan.id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.plan(plan.id) }),
@@ -267,13 +305,26 @@ function OrganizerMenu({ plan }: { plan: Plan }) {
   });
   const remove = useMutation({
     mutationFn: () => api.deletePlan(plan.id),
-    onSuccess: () => {
-      queryClient.removeQueries({ queryKey: keys.plan(plan.id) });
-      queryClient.invalidateQueries({ queryKey: keys.plans });
-      router.back();
-    },
+    onSuccess: gone,
     onError: (failure) => Alert.alert("Couldn’t delete the plan", errorMessage(failure)),
   });
+  const leave = useMutation({
+    mutationFn: () => api.leavePlan(plan.id),
+    onSuccess: gone,
+    onError: (failure) => Alert.alert("Couldn’t leave the plan", errorMessage(failure)),
+  });
+  const takeOut = useMutation({
+    mutationFn: (profileId: string) => api.removePerson(plan.id, profileId),
+    onSuccess: update,
+    onError: (failure) => Alert.alert("Couldn’t remove them", errorMessage(failure)),
+  });
+  const report = useMutation({
+    mutationFn: (reason: ReportReason) => api.reportPlan(plan.id, { reason, details: "" }),
+    onSuccess: () => Alert.alert("Thanks for telling us", "We’ll look into it. You can also leave the plan from this menu."),
+    onError: (failure) => Alert.alert("Couldn’t send the report", errorMessage(failure)),
+  });
+  const busy = rotate.isPending || remove.isPending || leave.isPending || takeOut.isPending || report.isPending;
+  const others = plan.participants.filter((person) => person.profile_id !== me.data?.id);
 
   const confirmRotate = () => Alert.alert("Make a new link?", "The old link stops working for anyone who hasn't joined yet.", [
     { text: "Cancel", style: "cancel" },
@@ -283,28 +334,40 @@ function OrganizerMenu({ plan }: { plan: Plan }) {
     { text: "Cancel", style: "cancel" },
     { text: "Delete", style: "destructive", onPress: () => remove.mutate() },
   ]);
+  const confirmLeave = () => Alert.alert(
+    `Leave “${plan.title}”?`,
+    plan.viewer_is_organizer && others.length
+      ? `Your wishes and vote go with you, and ${others[0].display_name} becomes the organizer.`
+      : plan.viewer_is_organizer
+        ? "You’re the only one here, so the plan is deleted."
+        : "Your wishes and vote go with you. You’d need a new invite to come back.",
+    [{ text: "Cancel", style: "cancel" }, { text: "Leave", style: "destructive", onPress: () => leave.mutate() }],
+  );
+  const pickPerson = () => choose("Remove someone", others.map((person) => ({
+    label: person.display_name,
+    destructive: true,
+    run: () => Alert.alert(
+      `Remove ${person.display_name}?`,
+      "Their wishes and vote are removed, and the invite link changes so they can’t rejoin with the old one. Share the new link with anyone who still needs to join.",
+      [{ text: "Cancel", style: "cancel" }, { text: "Remove", style: "destructive", onPress: () => takeOut.mutate(person.profile_id) }],
+    ),
+  })));
+  const pickReason = () => choose("What’s wrong?", REPORT_REASONS.map((item) => ({ label: item.label, run: () => report.mutate(item.reason) })));
 
   function open() {
-    const actions = [
-      ...(plan.status !== "finalized" ? [{ label: "Make a new invite link", run: confirmRotate }] : []),
-      { label: "Delete plan", run: confirmDelete, destructive: true },
-    ];
-    if (process.env.EXPO_OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        { options: [...actions.map((action) => action.label), "Cancel"], cancelButtonIndex: actions.length, destructiveButtonIndex: actions.length - 1 },
-        (index) => actions[index]?.run(),
-      );
-    } else {
-      Alert.alert("Plan options", undefined, [
-        ...actions.map((action) => ({ text: action.label, onPress: action.run, style: action.destructive ? ("destructive" as const) : ("default" as const) })),
-        { text: "Cancel", style: "cancel" as const },
-      ]);
-    }
+    const organizer = plan.viewer_is_organizer;
+    choose(undefined, [
+      ...(organizer && plan.status !== "finalized" ? [{ label: "Make a new invite link", run: confirmRotate }] : []),
+      ...(organizer && others.length ? [{ label: "Remove someone", run: pickPerson }] : []),
+      { label: "Report a problem", run: pickReason },
+      { label: "Leave plan", run: confirmLeave, destructive: !organizer },
+      ...(organizer ? [{ label: "Delete plan", run: confirmDelete, destructive: true }] : []),
+    ]);
   }
 
   return (
-    <PressScale accessibilityLabel="Plan options" onPress={open} haptic={false} disabled={rotate.isPending || remove.isPending}>
-      {rotate.isPending || remove.isPending ? <ActivityIndicator /> : <Icon name="ellipsis.circle" fallback="…" size={22} />}
+    <PressScale accessibilityLabel="Plan options" onPress={open} haptic={false} disabled={busy}>
+      {busy ? <ActivityIndicator /> : <Icon name="ellipsis.circle" fallback="…" size={22} />}
     </PressScale>
   );
 }

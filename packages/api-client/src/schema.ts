@@ -155,6 +155,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plans/{plan_id}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave Plan
+         * @description Leave a plan. An organizer hands it to the next person who joined; a plan
+         *     with no one else in it is deleted.
+         */
+        post: operations["leave_plan_api_v1_plans__plan_id__leave_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plans/{plan_id}/participants/{profile_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Participant
+         * @description The organizer takes someone out. The invite link changes too, so they can't
+         *     walk straight back in with the old one.
+         */
+        delete: operations["remove_participant_api_v1_plans__plan_id__participants__profile_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plans/{plan_id}/recommendations": {
         parameters: {
             query?: never;
@@ -183,6 +225,26 @@ export interface paths {
         put?: never;
         /** Reopen */
         post: operations["reopen_api_v1_plans__plan_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plans/{plan_id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report Plan
+         * @description Flag a plan for Brian to look at. Only people in the plan can report it.
+         */
+        post: operations["report_plan_api_v1_plans__plan_id__reports_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -354,6 +416,14 @@ export interface components {
         /** Envelope[PushTokenIn] */
         Envelope_PushTokenIn_: {
             data: components["schemas"]["PushTokenIn"];
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            };
+        };
+        /** Envelope[ReportOut] */
+        Envelope_ReportOut_: {
+            data: components["schemas"]["ReportOut"];
             /** Meta */
             meta?: {
                 [key: string]: unknown;
@@ -611,6 +681,24 @@ export interface components {
              * @default
              */
             query: string;
+        };
+        /** ReportIn */
+        ReportIn: {
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "unwanted_person" | "offensive_content" | "spam" | "other";
+        };
+        /** ReportOut */
+        ReportOut: {
+            /** Reported */
+            reported: boolean;
         };
         /** ReviewSignInIn */
         ReviewSignInIn: {
@@ -1114,6 +1202,75 @@ export interface operations {
             };
         };
     };
+    leave_plan_api_v1_plans__plan_id__leave_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-user-id"?: string | null;
+            };
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_DeletedOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_participant_api_v1_plans__plan_id__participants__profile_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-user-id"?: string | null;
+            };
+            path: {
+                plan_id: string;
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PlanOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     generate_recommendations_api_v1_plans__plan_id__recommendations_post: {
         parameters: {
             query?: never;
@@ -1173,6 +1330,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_PlanOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_plan_api_v1_plans__plan_id__reports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-user-id"?: string | null;
+            };
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ReportOut_"];
                 };
             };
             /** @description Validation Error */

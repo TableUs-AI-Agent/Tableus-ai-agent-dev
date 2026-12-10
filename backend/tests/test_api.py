@@ -1,6 +1,7 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from main import app
 from tableus import limits, push
@@ -589,3 +590,93 @@ async def test_review_sign_in_creates_the_user_then_issues_a_link(monkeypatch) -
         "/auth/v1/admin/users", "/auth/v1/admin/generate_link"
     ]
     assert seen[1].headers["Authorization"] == "Bearer service"
+
+
+async def test_members_leave_and_the_organizer_role_moves_on(client: AsyncClient) -> None:
+    await new_profile(client, "leaver-a", "Ana")
+    await new_profile(client, "leaver-b", "Bo")
+    created = await new_plan(client, "leaver-a")
+    plan_id = created["plan"]["id"]
+    await join(client, created, "leaver-b")
+    await join(client, created, "demo-guest")
+
+    left = await client.post(f"/api/v1/plans/{plan_id}/leave", headers=as_user("demo-guest"))
+    assert left.status_code == 200
+    assert (await client.get(f"/api/v1/plans/{plan_id}", headers=as_user("demo-guest"))).status_code == 403
+
+    # The organizer leaving hands the plan to the next person who joined.
+    await client.post(f"/api/v1/plans/{plan_id}/leave", headers=as_user("leaver-a"))
+    plan = (await client.get(f"/api/v1/plans/{plan_id}", headers=as_user("leaver-b"))).json()["data"]
+    assert plan["organizer_id"] == "leaver-b"
+    assert [person["profile_id"] for person in plan["participants"]] == ["leaver-b"]
+
+    # The last person out deletes it.
+    await client.post(f"/api/v1/plans/{plan_id}/leave", headers=as_user("leaver-b"))
+    async with SessionFactory() as session:
+        assert await session.get(Plan, plan_id) is None
+
+
+async def test_organizer_removes_someone_and_the_link_changes(client: AsyncClient) -> None:
+    created = await new_plan(client)
+    plan_id = created["plan"]["id"]
+    await join(client, created, "demo-guest")
+    picks = await client.post(
+        f"/api/v1/plans/{plan_id}/recommendations", headers=as_user("demo-organizer"), json={}
+    )
+    ranking = [item["id"] for item in picks.json()["data"]["candidates"][:3]]
+    voted = await client.put(
+        f"/api/v1/plans/{plan_id}/vote", headers=as_user("demo-guest"), json={"ranking": ranking}
+    )
+    assert voted.status_code == 200
+
+    url = f"/api/v1/plans/{plan_id}/participants/demo-guest"
+    assert (await client.delete(url, headers=as_user("demo-guest"))).status_code == 403
+    removed = await client.delete(url, headers=as_user("demo-organizer"))
+    assert removed.status_code == 200, removed.text
+    plan = removed.json()["data"]
+    assert [person["profile_id"] for person in plan["participants"]] == ["demo-organizer"]
+    assert all(item["vote_score"] == 0 for item in plan["candidates"])
+    assert plan["share_token"] != created["share_token"]
+
+    stale = await client.post(
+        f"/api/v1/plans/{plan_id}/join", headers=as_user("demo-guest"),
+        json={"share_token": created["share_token"]},
+    )
+    assert stale.status_code == 404
+    self_remove = await client.delete(
+        f"/api/v1/plans/{plan_id}/participants/demo-organizer", headers=as_user("demo-organizer")
+    )
+    assert self_remove.status_code == 422
+
+
+async def test_only_members_can_report_a_plan(client: AsyncClient) -> None:
+    from tableus.models import Report
+
+    created = await new_plan(client)
+    plan_id = created["plan"]["id"]
+    body = {"reason": "offensive_content", "details": "  rude plan name  "}
+    outsider = await client.post(
+        f"/api/v1/plans/{plan_id}/reports", headers=as_user("demo-guest"), json=body
+    )
+    assert outsider.status_code == 403
+    bad = await client.post(
+        f"/api/v1/plans/{plan_id}/reports", headers=as_user("demo-organizer"),
+        json={"reason": "nope"},
+    )
+    assert bad.status_code == 422
+    reported = await client.post(
+        f"/api/v1/plans/{plan_id}/reports", headers=as_user("demo-organizer"), json=body
+    )
+    assert reported.json()["data"] == {"reported": True}
+    # On Postgres the API role may only insert reports, so read them back as the
+    # owner role. SQLite has no roles and its in-memory database is per engine.
+    settings = get_settings()
+    owner = create_async_engine(settings.migration_sqlalchemy_url) if settings.migration_database_url else None
+    try:
+        sessions = async_sessionmaker(owner) if owner else SessionFactory
+        async with sessions() as session:
+            stored = (await session.scalars(select(Report).where(Report.plan_id == plan_id))).all()
+    finally:
+        if owner:
+            await owner.dispose()
+    assert [(item.reason, item.details) for item in stored] == [("offensive_content", "rude plan name")]

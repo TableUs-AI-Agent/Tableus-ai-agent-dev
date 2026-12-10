@@ -24,6 +24,7 @@ from .models import (
     Profile,
     PushToken,
     RecommendationRun,
+    Report,
     Vote,
 )
 from .providers import get_ai_provider, get_places_provider
@@ -51,6 +52,8 @@ from .schemas import (
     PlanSummaryOut,
     PushTokenIn,
     RecommendationIn,
+    ReportIn,
+    ReportOut,
     ReviewSignInIn,
     ReviewSignInOut,
     ShareTokenOut,
@@ -638,3 +641,69 @@ async def rotate_share_token(plan_id: str, profile: CurrentProfile, session: DbS
     plan.share_token = token
     await session.commit()
     return ok(ShareTokenOut(share_token=token))
+
+
+async def _drop_member(session: AsyncSession, plan: Plan, profile_id: str) -> None:
+    """Take someone out of a plan along with their votes. Their wishes go with them."""
+    await session.execute(
+        delete(Vote).where(Vote.plan_id == plan.id, Vote.profile_id == profile_id)
+    )
+    await session.execute(
+        delete(PlanParticipant).where(
+            PlanParticipant.plan_id == plan.id, PlanParticipant.profile_id == profile_id
+        )
+    )
+    _touch(plan)
+
+
+@router.post("/plans/{plan_id}/leave", response_model=Envelope[DeletedOut])
+async def leave_plan(plan_id: str, profile: CurrentProfile, session: DbSession):
+    """Leave a plan. An organizer hands it to the next person who joined; a plan
+    with no one else in it is deleted."""
+    plan = await _plan(session, plan_id, for_update=True)
+    await _participant(session, plan.id, profile.id)
+    if plan.organizer_id == profile.id:
+        successor = await session.scalar(
+            select(PlanParticipant.profile_id)
+            .where(PlanParticipant.plan_id == plan.id, PlanParticipant.profile_id != profile.id)
+            .order_by(PlanParticipant.joined_at)
+            .limit(1)
+        )
+        if not successor:
+            await session.execute(delete(Plan).where(Plan.id == plan.id))
+            await session.commit()
+            return ok(DeletedOut(deleted=True))
+        plan.organizer_id = successor
+    await _drop_member(session, plan, profile.id)
+    await session.commit()
+    return ok(DeletedOut(deleted=True))
+
+
+@router.delete("/plans/{plan_id}/participants/{profile_id}", response_model=Envelope[PlanOut])
+async def remove_participant(
+    plan_id: str, profile_id: str, profile: CurrentProfile, session: DbSession
+):
+    """The organizer takes someone out. The invite link changes too, so they can't
+    walk straight back in with the old one."""
+    plan = await _plan(session, plan_id, for_update=True)
+    _require_organizer(plan, profile)
+    if profile_id == profile.id:
+        raise HTTPException(status_code=422, detail="Leave the plan instead")
+    await _participant(session, plan.id, profile_id)
+    await _drop_member(session, plan, profile_id)
+    plan.share_token = new_share_token()
+    await session.commit()
+    return ok(await _plan_out(session, plan, profile.id))
+
+
+@router.post("/plans/{plan_id}/reports", response_model=Envelope[ReportOut])
+async def report_plan(plan_id: str, body: ReportIn, profile: CurrentProfile, session: DbSession):
+    """Flag a plan for Brian to look at. Only people in the plan can report it."""
+    plan = await _plan(session, plan_id)
+    await _participant(session, plan.id, profile.id)
+    check_rate("report", profile.id, 10)
+    session.add(Report(
+        plan_id=plan.id, reporter_id=profile.id, reason=body.reason, details=body.details.strip()
+    ))
+    await session.commit()
+    return ok(ReportOut(reported=True))

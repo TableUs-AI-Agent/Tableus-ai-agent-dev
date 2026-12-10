@@ -189,5 +189,17 @@ class DeletedOut(BaseModel):
     deleted: bool
 
 
+ReportReason = Literal["unwanted_person", "offensive_content", "spam", "other"]
+
+
+class ReportIn(BaseModel):
+    reason: ReportReason
+    details: str = Field(default="", max_length=500)
+
+
+class ReportOut(BaseModel):
+    reported: bool
+
+
 class PushTokenIn(BaseModel):
     token: str = Field(max_length=255, pattern=r"^Expo(nent)?PushToken\[[^\]]+\]$")
