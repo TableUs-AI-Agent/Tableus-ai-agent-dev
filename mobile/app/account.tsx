@@ -57,6 +57,7 @@ export default function Account() {
       <ListSection title="About">
         <ListRow icon="hand.raised.fill" tint={tiles.sky} title="Privacy" accessory="external" onPress={() => Linking.openURL(`${WEB}/privacy`)} />
         <ListRow icon="doc.text.fill" tint={tiles.slate} title="Terms" accessory="external" onPress={() => Linking.openURL(`${WEB}/terms`)} />
+        <ListRow icon="questionmark.circle.fill" tint={tiles.bottle} title="Help and support" accessory="external" onPress={() => Linking.openURL(`${WEB}/support`)} />
       </ListSection>
 
       <ListSection>

@@ -205,6 +205,7 @@ export type PlaceDetails = Schemas["PlaceOut"];
 export type ResolvedLocation = Schemas["LocationOut"];
 export type Constraints = Schemas["ConstraintsIn"];
 export type NewPlan = Schemas["PlanCreateIn"];
+export type ReportReason = Schemas["ReportIn"]["reason"];
 
 type ApiClient = ReturnType<typeof createApiClient>;
 
@@ -220,6 +221,9 @@ export function createTableUsApi(client: ApiClient) {
     savePushToken: (token: string) => client.put<{ token: string }>("/api/v1/me/push-token", { token }),
     removePushToken: (token: string) =>
       client.delete<{ deleted: boolean }>("/api/v1/me/push-token", { token }),
+    /** App Review only: trades the reviewer's fixed code for a sign-in token hash. */
+    reviewSignIn: (email: string, code: string) =>
+      client.post<Schemas["ReviewSignInOut"]>("/api/v1/review-sign-in", { email, code }),
     resolveLocation: (query: string) =>
       client.post<ResolvedLocation>("/api/v1/locations/resolve", { query }),
     listPlans: () => client.get<PlanSummary[]>("/api/v1/plans"),
@@ -227,6 +231,11 @@ export function createTableUsApi(client: ApiClient) {
     getPlan: (id: string) => client.get<Plan>(plan(id)),
     planRevision: (id: string) => client.get<{ updated_at: string }>(`${plan(id)}/revision`),
     deletePlan: (id: string) => client.delete<{ deleted: boolean }>(plan(id)),
+    leavePlan: (id: string) => client.post<{ deleted: boolean }>(`${plan(id)}/leave`),
+    removePerson: (id: string, profileId: string) =>
+      client.delete<Plan>(`${plan(id)}/participants/${encodeURIComponent(profileId)}`),
+    reportPlan: (id: string, body: Schemas["ReportIn"]) =>
+      client.post<Schemas["ReportOut"]>(`${plan(id)}/reports`, body),
     joinPlan: (id: string, shareToken: string) =>
       client.post<Plan>(`${plan(id)}/join`, { share_token: shareToken }),
     saveConstraints: (id: string, body: Constraints) =>

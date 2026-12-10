@@ -56,7 +56,7 @@ The API reads only what `backend/tableus/config.py` defines. Production sets:
 - `SENTRY_DSN`
 - For App Review only: `TABLEUS_REVIEW_EMAIL` and `TABLEUS_REVIEW_CODE` (the
   values typed into App Store Connect's sign-in fields), and optionally
-  `TABLEUS_REVIEW_LOCATION`. Unset them after approval. Needs #32.
+  `TABLEUS_REVIEW_LOCATION`. Unset them after approval.
 
 The Vercel project sets `TABLEUS_DEPLOY_ENV=production`, `NEXT_PUBLIC_API_URL`
 and `TABLEUS_API_ORIGIN` (`https://api.table-us.com`), `NEXT_PUBLIC_SUPABASE_URL`,

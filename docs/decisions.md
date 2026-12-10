@@ -45,6 +45,18 @@ prior log is in git history at `4a944e1`.
   on and when the plan is locked in, nothing else. Expo's push service needs no
   server key; tokens live in `push_tokens`, one row per phone, owned by whoever
   signed in on it last. Only staging and production send.
+- **App Review sign-in** (Dec 3, 2026). Apple's reviewer can't read an emailed
+  code, so the API accepts one configured address and code
+  (`TABLEUS_REVIEW_EMAIL`, `TABLEUS_REVIEW_CODE`) and returns a Supabase
+  sign-in token hash; no email is sent. It also seeds an open sample plan with a
+  second person so picks work. Both variables stay unset except while a build
+  is in review, and the route answers 404 without them.
+- **Leave, remove and report** (Dec 3, 2026). Anyone can leave a plan; an
+  organizer who leaves hands it to the next person who joined, and the last one
+  out deletes it. The organizer can remove someone, which also changes the
+  invite link. Anyone in a plan can report it; reports land in `app.reports`
+  for Brian to read in Supabase, with no foreign keys so they outlive the plan.
+  App Review expects these for content people share with each other.
 - **Simple safeguards.** A per-user rate limit and a Google Cloud budget alert
   replace the quota, budget and replay layers.
 - **Direct account deletion.** Deleting an account removes the profile, the

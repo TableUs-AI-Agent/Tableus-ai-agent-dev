@@ -30,6 +30,16 @@ class MeIn(BaseModel):
     normalize_name = field_validator("display_name", mode="before")(_single_spaced)
 
 
+class ReviewSignInIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    code: str = Field(min_length=6, max_length=64)
+
+
+class ReviewSignInOut(BaseModel):
+    # Exchanged with Supabase for a session, like an emailed sign-in link.
+    token_hash: str
+
+
 class LocationIn(BaseModel):
     query: str = Field(min_length=2, max_length=200)
 
@@ -177,6 +187,18 @@ class ShareTokenOut(BaseModel):
 
 class DeletedOut(BaseModel):
     deleted: bool
+
+
+ReportReason = Literal["unwanted_person", "offensive_content", "spam", "other"]
+
+
+class ReportIn(BaseModel):
+    reason: ReportReason
+    details: str = Field(default="", max_length=500)
+
+
+class ReportOut(BaseModel):
+    reported: bool
 
 
 class PushTokenIn(BaseModel):
