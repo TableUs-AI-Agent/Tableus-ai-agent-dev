@@ -55,6 +55,7 @@ const MATERIAL: Partial<Record<SFSymbol, number>> = {
   plus: 0xe145, // add
   "plus.bubble": 0xe266, // add_comment
   "plus.circle.fill": 0xe147, // add_circle
+  "questionmark.circle.fill": 0xe887, // help
   "rectangle.portrait.and.arrow.right": 0xe9ba, // logout
   rosette: 0xea3f, // military_tech
   "square.and.arrow.up": 0xe80d, // share

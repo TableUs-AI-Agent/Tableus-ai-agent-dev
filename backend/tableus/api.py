@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import photos, push
+from . import photos, push, review
 from .accounts import (
     confirm_sign_in_exists,
     hand_off_organized_plans,
@@ -54,6 +54,8 @@ from .schemas import (
     RecommendationIn,
     ReportIn,
     ReportOut,
+    ReviewSignInIn,
+    ReviewSignInOut,
     ShareTokenOut,
     VoteIn,
 )
@@ -145,6 +147,20 @@ async def remove_push_token(body: PushTokenIn, profile: CurrentProfile, session:
     )
     await session.commit()
     return ok(DeletedOut(deleted=True))
+
+
+@router.post("/review-sign-in", response_model=Envelope[ReviewSignInOut])
+async def review_sign_in(body: ReviewSignInIn, session: DbSession):
+    """Sign in Apple's reviewer without an emailed code. Off unless configured."""
+    if not review.is_enabled():
+        raise HTTPException(status_code=404, detail="Not found")
+    # One shared window for every caller, so the code can't be guessed.
+    check_rate("review-sign-in", "all", 30)
+    if not review.matches(body.email, body.code):
+        raise HTTPException(status_code=401, detail="That code didn't work")
+    subject, token_hash = await review.issue_sign_in(get_settings().tableus_review_email.strip().lower())
+    await review.ensure_sample_plan(session, subject)
+    return ok(ReviewSignInOut(token_hash=token_hash))
 
 
 # ---- Locations --------------------------------------------------------------
