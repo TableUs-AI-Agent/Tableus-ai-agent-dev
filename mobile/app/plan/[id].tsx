@@ -112,13 +112,13 @@ export default function PlanScreen() {
 }
 
 /** The one thing this viewer should do next; it lives in the docked bar at the bottom. */
-type NextStep = "wishes" | "invite" | "picks" | "vote" | "decided";
+type NextStep = "wishes" | "picks" | "vote" | "decided";
 
 function nextStep(plan: Plan, myWishes: boolean): NextStep {
   if (plan.status === "voting") return "vote";
   if (plan.status === "finalized") return "decided";
   if (!myWishes) return "wishes";
-  return plan.participants.length < 2 ? "invite" : "picks";
+  return "picks";
 }
 
 function PlanBody({ plan, ranking, onToggle, refreshing, onRefresh }: {
@@ -185,7 +185,7 @@ function PlanBody({ plan, ranking, onToggle, refreshing, onRefresh }: {
           } : undefined}
         />
         <People plan={plan} />
-        {plan.participants.length < 2 && plan.status !== "finalized" ? <InviteCard plan={plan} withButton={next !== "invite"} /> : null}
+        {plan.participants.length < 2 && plan.status !== "finalized" ? <InviteCard plan={plan} withButton /> : null}
         {plan.status === "collecting" ? (
           <Collecting
             plan={plan}
@@ -494,29 +494,27 @@ function Collecting({ plan, busy, error, onRequest, onSuggest }: {
 }) {
   const palette = usePalette();
   const large = useLargeText();
-  const enough = plan.participants.length >= 2;
+  const solo = plan.participants.length < 2;
   return (
     <>
       <MyWishes plan={plan} />
       <Card tone="tinted">
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
           <View style={{ flex: 1, gap: space.xs }}>
-            <Heading>{busy ? "Pip is on it" : "Ready when everyone is"}</Heading>
+            <Heading>{busy ? "Pip is on it" : solo ? "Try it now, or wait for friends" : "Ready when everyone is"}</Heading>
             <Text style={{ fontSize: 15, lineHeight: 21, color: palette.secondary }}>
               {busy
                 ? "Reading everyone’s wishes and checking real places nearby."
-                : enough
-                  ? "Anyone can ask for picks once the group has added their wishes."
-                  : "Invite at least one more person, then get picks together."}
+                : solo
+                  ? "Get picks from your wishes now. When friends join, ask again and Pip plans for everyone."
+                  : "Anyone can ask for picks once the group has added their wishes."}
             </Text>
           </View>
           {large ? null : <Pip pose="think" size={72} float={busy} />}
         </View>
-        {enough ? (
-          <Field label="Anything else? (optional)" icon="plus.bubble" placeholder="Close to the theater, good for a birthday" maxLength={500} onChangeText={onRequest} />
-        ) : null}
+        <Field label="Anything else? (optional)" icon="plus.bubble" placeholder="Close to the theater, good for a birthday" maxLength={500} onChangeText={onRequest} />
         {error ? <ErrorText>{error}</ErrorText> : null}
-        {enough && onSuggest ? (
+        {onSuggest ? (
           <Button kind="secondary" icon="fork.knife" label={busy ? "Finding places for everyone" : "Get picks without my wishes"} busy={busy} onPress={onSuggest} />
         ) : null}
       </Card>
@@ -662,7 +660,6 @@ function NextStepBar({ plan, step, ranking, vote, suggest, suggesting, suggestEr
   return (
     <Footer>
       {step === "wishes" ? <Button label="Add your wishes" icon="text.bubble.fill" onPress={() => router.push(`/wishes/${plan.id}`)} /> : null}
-      {step === "invite" ? <Button label="Share invite link" icon="square.and.arrow.up" onPress={() => shareInvite(plan)} /> : null}
       {step === "picks" && suggestError ? <ErrorText>{suggestError}</ErrorText> : null}
       {step === "picks" ? (
         <Button label={suggesting ? "Finding places for everyone" : "Get four picks"} icon="fork.knife" busy={suggesting} onPress={suggest} />

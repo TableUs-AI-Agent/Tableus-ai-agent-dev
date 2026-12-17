@@ -4,6 +4,7 @@ from enum import StrEnum
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     DateTime,
     Float,
     ForeignKey,
@@ -39,6 +40,9 @@ class Profile(Base):
     display_name: Mapped[str] = mapped_column(String(100))
     # Standing tastes the recommender reads in every plan; only its owner sees it.
     taste_profile: Mapped[str] = mapped_column(Text, default="")
+    # Whether this person lets their wishes and tastes go to the AI. None means not asked yet,
+    # which the recommender treats like a no.
+    ai_consent: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 

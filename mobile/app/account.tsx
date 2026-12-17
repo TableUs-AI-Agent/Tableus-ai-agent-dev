@@ -4,6 +4,7 @@ import { Alert, Linking, Text, View } from "react-native";
 
 import { TasteField } from "@/components/taste-field";
 import { Avatar, Button, Card, ErrorText, Field, ListRow, ListSection, Screen } from "@/components/ui";
+import { askAiConsent } from "@/lib/ai-consent";
 import { api, errorMessage } from "@/lib/api";
 import { useMe, useSession } from "@/lib/session";
 import { space, textScale, tiles, usePalette } from "@/theme";
@@ -22,6 +23,11 @@ export default function Account() {
     mutationFn: () => api.saveMe({ display_name: name.trim(), taste_profile: taste }),
     onSuccess: (saved) => queryClient.setQueryData(["me", saved.id], saved),
   });
+  const consent = useMutation({
+    mutationFn: async () => api.saveMe({ display_name: me.data?.display_name ?? name.trim(), ai_consent: await askAiConsent() }),
+    onSuccess: (saved) => queryClient.setQueryData(["me", saved.id], saved),
+  });
+  const consentLabel = me.data?.ai_consent ? "Allowed" : me.data?.ai_consent === false ? "Off" : "Not set";
   const remove = useMutation({ mutationFn: () => api.deleteAccount(me.data?.id ?? ""), onSuccess: signOut });
   const dirty = name.trim() !== (me.data?.display_name ?? "") || taste !== (me.data?.taste_profile ?? "");
 
@@ -53,6 +59,11 @@ export default function Account() {
           onPress={() => save.mutate()}
         />
       </Card>
+
+      <ListSection footer="When allowed, your wishes and saved tastes go to Google Gemini to suggest restaurants. Your name and email never do.">
+        <ListRow icon="sparkles" tint={tiles.radicchio} title="AI suggestions" value={consentLabel} busy={consent.isPending} onPress={() => consent.mutate()} />
+      </ListSection>
+      {consent.isError ? <ErrorText>{errorMessage(consent.error)}</ErrorText> : null}
 
       <ListSection title="About">
         <ListRow icon="hand.raised.fill" tint={tiles.sky} title="Privacy" accessory="external" onPress={() => Linking.openURL(`${WEB}/privacy`)} />

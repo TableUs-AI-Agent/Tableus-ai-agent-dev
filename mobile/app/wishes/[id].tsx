@@ -7,6 +7,7 @@ import { ActivityIndicator, KeyboardAvoidingView, View } from "react-native";
 
 import { Body, Button, CancelButton, Card, Centered, ErrorText, Footer, Icon, Screen, Title, useLargeText } from "@/components/ui";
 import { readWishes, WishesForm } from "@/components/wishes-form";
+import { askAiConsent } from "@/lib/ai-consent";
 import { api, errorMessage } from "@/lib/api";
 import { useKeys, useMe } from "@/lib/session";
 import { space, usePalette } from "@/theme";
@@ -24,7 +25,15 @@ export default function Wishes() {
   const plan = useQuery({ queryKey: keys.plan(id), queryFn: () => api.getPlan(id) });
   const [draft, setDraft] = useState<Constraints | null>(null);
   const save = useMutation({
-    mutationFn: (wishes: Constraints) => api.saveConstraints(id, wishes),
+    mutationFn: async (wishes: Constraints) => {
+      // The first save is where someone's words could first reach the AI, so ask here.
+      if (me.data && me.data.ai_consent == null) {
+        const allowed = await askAiConsent();
+        const saved = await api.saveMe({ display_name: me.data.display_name, ai_consent: allowed });
+        queryClient.setQueryData(["me", saved.id], saved);
+      }
+      return api.saveConstraints(id, wishes);
+    },
     onSuccess: (next) => {
       queryClient.setQueryData(keys.plan(id), next);
       queryClient.invalidateQueries({ queryKey: keys.plans });

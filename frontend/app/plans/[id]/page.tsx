@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { AiConsent } from "../../components/ai-consent";
 import { AppShell, Initials, LoadError, Loading } from "../../components/app-shell";
 import { GoogleMapsAttribution } from "../../components/google-maps-attribution";
 import { PickCard } from "../../components/pick-card";
@@ -141,6 +142,8 @@ function MyWishes({ plan, submitLabel, onSaved }: { plan: Plan; submitLabel: str
     mutationFn: (wishes: Constraints) => api.saveConstraints(plan.id, wishes),
     onSuccess: (next) => { update(next); onSaved?.(); },
   });
+  // Asked before the first save, since that's where someone's words could first reach the AI.
+  if (me.data && me.data.ai_consent == null) return <AiConsent me={me.data} />;
   return (
     <>
       <WishesForm initial={readWishes(mine?.constraints)} busy={save.isPending} submitLabel={submitLabel} onSave={(wishes) => save.mutate(wishes)} />
@@ -158,7 +161,7 @@ function Collecting({ plan }: { plan: Plan }) {
     mutationFn: () => api.suggest(plan.id, request.trim()),
     onSuccess: update,
   });
-  const enoughPeople = plan.participants.length >= 2;
+  const solo = plan.participants.length < 2;
 
   return (
     <>
@@ -170,12 +173,15 @@ function Collecting({ plan }: { plan: Plan }) {
 
       <section aria-labelledby="suggest" className="mt-10 rounded-[20px] border-2 border-bottle bg-white p-5">
         <div className="flex items-start justify-between gap-3">
-          <h2 id="suggest" className="text-2xl font-bold">Ready when everyone is</h2>
+          <h2 id="suggest" className="text-2xl font-bold">{solo ? "Try it now, or wait for friends" : "Ready when everyone is"}</h2>
           <Pip pose="think" size={72} float={suggest.isPending} className="-my-2" />
         </div>
-        {enoughPeople ? (
-          <>
-            <p className="mt-1">Anyone can ask for suggestions once the group has added their wishes.</p>
+        <>
+            <p className="mt-1">
+              {solo
+                ? "Get picks from your wishes now. When friends join, ask again and Pip plans for everyone."
+                : "Anyone can ask for suggestions once the group has added their wishes."}
+            </p>
             <label className="mt-4 block">
               <span className="mb-1 block font-semibold">Anything else? <span className="font-normal text-moss">(optional)</span></span>
               <input className="field" maxLength={500} placeholder="Close to the theater, good for a birthday" value={request} onChange={(e) => setRequest(e.target.value)} />
@@ -184,10 +190,7 @@ function Collecting({ plan }: { plan: Plan }) {
             <button type="button" className="btn btn-primary mt-4 w-full" disabled={suggest.isPending} onClick={() => suggest.mutate()}>
               {suggest.isPending ? "Finding places that work for everyone…" : "Get four picks"}
             </button>
-          </>
-        ) : (
-          <p className="mt-1">Invite at least one more person with the link below, then get suggestions together.</p>
-        )}
+        </>
       </section>
     </>
   );

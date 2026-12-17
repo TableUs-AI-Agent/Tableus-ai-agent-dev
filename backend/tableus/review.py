@@ -88,8 +88,11 @@ async def ensure_sample_plan(session: AsyncSession, subject: str) -> None:
     if not reviewer:
         reviewer = Profile(id=subject, display_name=REVIEWER_NAME)
         session.add(reviewer)
-    if not await session.get(Profile, COMPANION_ID):
-        session.add(Profile(id=COMPANION_ID, display_name=COMPANION_NAME))
+    companion = await session.get(Profile, COMPANION_ID)
+    if not companion:
+        session.add(Profile(id=COMPANION_ID, display_name=COMPANION_NAME, ai_consent=True))
+    elif companion.ai_consent is None:
+        companion.ai_consent = True
     await session.flush()
 
     open_plan = await session.scalar(

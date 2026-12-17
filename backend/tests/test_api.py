@@ -95,11 +95,6 @@ async def test_complete_shared_plan_flow(client: AsyncClient) -> None:
     assert summary["participant_count"] == 1
     assert summary["viewer_is_organizer"] is True
 
-    too_few = await client.post(
-        f"/api/v1/plans/{plan_id}/recommendations", headers=as_user("demo-organizer"), json={}
-    )
-    assert too_few.status_code == 409
-
     joined = await join(client, created, "demo-guest")
     assert len(joined["participants"]) == 2
     assert joined["share_token"] == created["share_token"]
@@ -255,6 +250,58 @@ async def test_new_plans_have_per_person_and_overall_daily_caps(
     )
     assert full.status_code == 429
     assert "limit for new plans today" in full.json()["error"]["message"]
+
+
+async def test_one_person_can_get_picks(client: AsyncClient) -> None:
+    created = await new_plan(client)
+    solo = await client.post(
+        f"/api/v1/plans/{created['plan']['id']}/recommendations",
+        headers=as_user("demo-organizer"),
+        json={},
+    )
+    assert solo.status_code == 200, solo.text
+    assert len(solo.json()["data"]["candidates"]) == 4
+
+
+async def test_only_consenting_people_have_their_wishes_sent_to_the_ai(
+    client: AsyncClient, monkeypatch
+) -> None:
+    created = await new_plan(client)
+    plan_id = created["plan"]["id"]
+    await join(client, created, "demo-guest")
+    for user_id, note, consent in [
+        ("demo-organizer", "spicy please", True),
+        ("demo-guest", "quiet room", False),
+    ]:
+        me = await client.put(
+            "/api/v1/me",
+            headers=as_user(user_id),
+            json={"display_name": user_id, "taste_profile": f"{note} always", "ai_consent": consent},
+        )
+        assert me.json()["data"]["ai_consent"] is consent
+        await client.patch(
+            f"/api/v1/plans/{plan_id}/constraints",
+            headers=as_user(user_id),
+            json={"dietary_notes": ["vegetarian"], "notes": note},
+        )
+
+    seen = []
+    original = DeterministicAiProvider.recommend
+
+    async def spy(self, query, diners, places):
+        seen.extend(diners)
+        return await original(self, query, diners, places)
+
+    monkeypatch.setattr(DeterministicAiProvider, "recommend", spy)
+    generated = await client.post(
+        f"/api/v1/plans/{plan_id}/recommendations", headers=as_user("demo-organizer"), json={}
+    )
+    assert generated.status_code == 200, generated.text
+    assert len(seen) == 2
+    sent = " ".join(f"{d.notes} {d.taste} {d.dietary_notes}" for d in seen)
+    assert "spicy please" in sent
+    assert "quiet room" not in sent
+    assert sum(1 for d in seen if d.dietary_notes) == 1
 
 
 async def test_ai_failure_leaves_the_plan_unchanged(client: AsyncClient, monkeypatch) -> None:

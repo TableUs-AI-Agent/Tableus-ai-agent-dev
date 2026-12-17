@@ -483,6 +483,8 @@ export interface components {
         };
         /** MeIn */
         MeIn: {
+            /** Ai Consent */
+            ai_consent?: boolean | null;
             /** Display Name */
             display_name: string;
             /** Taste Profile */
@@ -490,6 +492,8 @@ export interface components {
         };
         /** MeOut */
         MeOut: {
+            /** Ai Consent */
+            ai_consent: boolean | null;
             /** Can Create Plans */
             can_create_plans: boolean;
             /** Display Name */

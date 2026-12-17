@@ -357,6 +357,17 @@
       },
       "MeIn": {
         "properties": {
+          "ai_consent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Consent"
+          },
           "display_name": {
             "maxLength": 100,
             "minLength": 1,
@@ -384,6 +395,17 @@
       },
       "MeOut": {
         "properties": {
+          "ai_consent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Consent"
+          },
           "can_create_plans": {
             "title": "Can Create Plans",
             "type": "boolean"
@@ -405,6 +427,7 @@
           "id",
           "display_name",
           "taste_profile",
+          "ai_consent",
           "can_create_plans"
         ],
         "title": "MeOut",

@@ -98,8 +98,14 @@ function EmailCode({ onBack }: { onBack: () => void }) {
     const address = email.trim().toLowerCase();
     const { error: failure } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
     setBusy(false);
-    if (failure) setError("Couldn't send a code to that address. Check it and try again.");
-    else setSentTo(address);
+    if (failure && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) {
+      setError("Couldn't send a code to that address. Check it and try again.");
+      return;
+    }
+    // Still offer the code step when sending fails (a rate limit, say): a code from an
+    // earlier email, or the App Review code, can still sign the person in.
+    setSentTo(address);
+    if (failure) setError("Couldn't send a new code just now. Enter one you already have, or try again shortly.");
   }
 
   async function verify() {

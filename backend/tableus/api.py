@@ -90,6 +90,7 @@ def _me(profile: Profile, identity) -> MeOut:
         id=profile.id,
         display_name=profile.display_name,
         taste_profile=profile.taste_profile or "",
+        ai_consent=profile.ai_consent,
         can_create_plans=can_create_plans(identity),
     )
 
@@ -110,6 +111,8 @@ async def put_me(body: MeIn, identity: CurrentIdentity, session: DbSession):
     profile.display_name = body.display_name
     if body.taste_profile is not None:
         profile.taste_profile = body.taste_profile.strip()
+    if body.ai_consent is not None:
+        profile.ai_consent = body.ai_consent
     await session.commit()
     return ok(_me(profile, identity))
 
@@ -512,8 +515,6 @@ async def generate_recommendations(
             .where(PlanParticipant.plan_id == plan.id)
         )
     ).all()
-    if len(rows) < 2:
-        raise HTTPException(status_code=409, detail="Invite at least one more person first")
     check_rate("recommendations", profile.id, get_settings().recommendations_per_hour)
 
     if plan.location_place_id:
@@ -524,6 +525,8 @@ async def generate_recommendations(
     else:
         raise HTTPException(status_code=422, detail="This plan needs a location")
 
+    # Only people who allowed it have their wishes and tastes sent to the AI (App Review
+    # guideline 5.1.2(i)). Everyone else still counts as a diner, with nothing about them.
     diners = [
         Diner(
             cuisines=list((participant.constraints or {}).get("cuisines", [])),
@@ -532,6 +535,8 @@ async def generate_recommendations(
             notes=str((participant.constraints or {}).get("notes", "")),
             taste=member.taste_profile or "",
         )
+        if member.ai_consent
+        else Diner(cuisines=[], dietary_notes=[], max_price_level=None, notes="")
         for participant, member in rows
     ]
     places = await _places("discover", latitude, longitude, body.query, 20)

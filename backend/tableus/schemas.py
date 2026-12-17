@@ -20,12 +20,14 @@ class MeOut(BaseModel):
     id: str
     display_name: str
     taste_profile: str
+    ai_consent: bool | None
     can_create_plans: bool
 
 
 class MeIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=100)
     taste_profile: str | None = Field(default=None, max_length=600)
+    ai_consent: bool | None = None
 
     normalize_name = field_validator("display_name", mode="before")(_single_spaced)
 
