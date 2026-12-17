@@ -1,11 +1,14 @@
-import { Stack } from "expo-router";
-import { useState, type ReactElement, type ReactNode } from "react";
-import { ActivityIndicator, FlatList, Platform, RefreshControl, View, type FlatListProps } from "react-native";
+import { Stack, useScrollToTop } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { ActivityIndicator, FlatList, Platform, RefreshControl, View, type FlatListProps, type ScrollView } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 
 import { errorMessage } from "@/lib/api";
 import { fonts, space, usePalette } from "@/theme";
 
 import { SpotTile, type Spot } from "./art";
+import { useTabBarPadding } from "./tab-bar";
 import { Body, Button, Card, ErrorText } from "./ui";
 
 /** Native bars own the status area and keep their actions as the title collapses. */
@@ -28,6 +31,37 @@ export function TabStack({ title }: { title: string }) {
       contentStyle: { backgroundColor: palette.background },
     }} />
   );
+}
+
+/** With automatic iOS insets, offset zero leaves the first row under the header.
+ * Remember the expanded title height even when the user has scrolled it away. */
+export function useTabScroll<T extends FlatList | ScrollView>(gap?: number) {
+  const ref = useRef<T>(null);
+  const height = useHeaderHeight();
+  const expanded = useRef(height);
+  useEffect(() => {
+    expanded.current = Math.max(expanded.current, height);
+  }, [height]);
+
+  const reduced = useReducedMotion();
+  const target = useRef({
+    scrollToTop() {
+      const offset = Platform.OS === "ios" ? -expanded.current : 0;
+      const view = ref.current;
+      if (!view) return;
+      if ("scrollToOffset" in view) view.scrollToOffset({ offset, animated: !reduced });
+      else view.scrollTo({ y: offset, animated: !reduced });
+    },
+  });
+  useScrollToTop(target);
+
+  const paddingBottom = useTabBarPadding();
+  return {
+    ref,
+    contentInsetAdjustmentBehavior: "automatic" as const,
+    scrollToOverflowEnabled: Platform.OS === "ios",
+    contentContainerStyle: { gap, padding: space.md, paddingBottom },
+  };
 }
 
 export function QueryError({ error, retry }: { error: unknown; retry: () => void }) {
@@ -58,6 +92,7 @@ type TabListProps<T> = Pick<FlatListProps<T>, "data" | "keyExtractor" | "renderI
 /** Leave existing rows in place if a refresh fails. */
 export function TabList<T>({ header, query, empty, loading, ...list }: TabListProps<T>) {
   const palette = usePalette();
+  const scroll = useTabScroll<FlatList<T>>();
   const [refreshing, setRefreshing] = useState(false);
   async function refresh() {
     setRefreshing(true);
@@ -70,9 +105,8 @@ export function TabList<T>({ header, query, empty, loading, ...list }: TabListPr
   return (
     <FlatList
       {...list}
-      contentInsetAdjustmentBehavior="automatic"
+      {...scroll}
       style={{ flex: 1, backgroundColor: palette.background }}
-      contentContainerStyle={{ padding: space.md, paddingBottom: space.xxl }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.accent} />}
       ListHeaderComponent={header || query.error ? (
         <View style={{ gap: space.md, marginBottom: space.md }}>

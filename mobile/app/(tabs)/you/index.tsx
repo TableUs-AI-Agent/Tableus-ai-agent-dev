@@ -4,7 +4,7 @@ import { useIsFocused } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Linking, RefreshControl, ScrollView, Text, View } from "react-native";
 
-import { QueryError } from "@/components/tab-list";
+import { QueryError, useTabScroll } from "@/components/tab-list";
 import { TasteField } from "@/components/taste-field";
 import { Avatar, Button, Card, ErrorText, Field, ListRow, ListSection, useLargeText } from "@/components/ui";
 import { askAiConsent } from "@/lib/ai-consent";
@@ -17,6 +17,7 @@ const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://table-us.com";
 export default function You() {
   const me = useMe();
   const palette = usePalette();
+  const scroll = useTabScroll<ScrollView>(space.lg);
   const { session } = useSession();
   const keys = useKeys();
   const stats = useQuery({ queryKey: keys.stats, queryFn: api.myStats, subscribed: useIsFocused(), enabled: !!me.data });
@@ -34,12 +35,11 @@ export default function You() {
 
   return (
     <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
+      {...scroll}
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.accent} />}
-      contentContainerStyle={{ gap: space.lg, padding: space.md, paddingBottom: space.xxl }}
     >
       {me.isError ? <QueryError error={me.error} retry={() => me.refetch()} /> : null}
       {me.isPending ? <ActivityIndicator color={palette.text} /> : null}

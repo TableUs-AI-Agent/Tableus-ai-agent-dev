@@ -28,10 +28,14 @@ mobile rules on top of it. Tokens live in `src/theme.ts`, parts in
 - **Invites.** Keep Skip invite above Pip and Continue with email docked.
   Resume sign-in for 15 minutes. Keep the invite through Mail and setup
   for up to seven days. Open the plan above Plans.
-- **Native tabs.** Plans, Places, Crews, You, each with a symbol and label.
-  The plan, crew and join screens push above the tabs. New plan and wishes
-  are modals. Each tab owns a native header. Large titles collapse on iOS
-  and the plus stays in the Plans bar. No custom motion between tabs.
+- **Floating tabs.** Plans, Places, Crews and You share a raised surface pill
+  above the bottom safe area. Tint the selected tab with Radicchio. Creators
+  get a filled plus between Places and Crews that opens the new-plan sheet.
+  Hide the bar during a pending invite. At large text sizes keep the symbols
+  and accessibility labels. Leave room for the pill at the end of every list.
+  Each tab keeps its native stack and collapsing iOS title. Switch instantly
+  and tap again to return to the root or scroll to the top. Plan, crew and
+  join screens push above the tabs. Wishes open in a modal.
 - **Plans.** Most recently updated first. Lead an empty list with Pip on a
   sky band and Start a plan. Invite-only accounts get the link explanation.
   Keep Start a plan above history when every dinner is decided.
