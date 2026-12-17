@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useState } from "react";
-import { KeyboardAvoidingView, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { KeyboardAvoidingView, Linking, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SpotTile, type Spot } from "@/components/art";
@@ -12,6 +12,7 @@ import { space, tiles, usePalette } from "@/theme";
 
 const HERO = require("../assets/art/hero-table.webp");
 const HERO_SKY = "#B4E9FD";
+const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://table-us.com";
 
 // The explainer uses the plush spot art, so the first screen shows the world the app lives in.
 const STEPS: { spot: Spot; title: string; detail: string }[] = [
@@ -31,7 +32,12 @@ export default function SignIn() {
   const start = (
     <View style={{ gap: space.sm }}>
       <Button label="Continue with email" icon="envelope.fill" onPress={() => setStep("email")} />
-      <Footnote style={{ textAlign: "center" }}>New here? The same code signs you up.</Footnote>
+      <Footnote style={{ textAlign: "center" }}>
+        New here? The same code signs you up. By continuing you agree to the{" "}
+        <Text accessibilityRole="link" style={{ textDecorationLine: "underline" }} onPress={() => Linking.openURL(`${WEB}/terms`)}>Terms</Text>
+        {" "}and{" "}
+        <Text accessibilityRole="link" style={{ textDecorationLine: "underline" }} onPress={() => Linking.openURL(`${WEB}/privacy`)}>Privacy Policy</Text>.
+      </Footnote>
     </View>
   );
 
