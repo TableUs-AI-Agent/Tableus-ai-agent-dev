@@ -1,17 +1,18 @@
-import type { Candidate, PlaceDetails } from "@tableus/api-client";
-import { Image } from "expo-image";
+import type { Candidate, MyPlaces, PlaceDetails } from "@tableus/api-client";
 import type { SFSymbol } from "expo-symbols";
-import { useState } from "react";
-import { Linking, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
-import { distance, mapsUrl, photoUrl, price } from "@/lib/format";
+import { errorMessage } from "@/lib/api";
+import { distance, price } from "@/lib/format";
+import { pickAction } from "@/lib/place-state";
+import { useUpdatePlace } from "@/lib/places";
 import { elevation, fonts, radius, space, textScale, tiles, usePalette } from "@/theme";
 
-import { AvatarStack, Icon, Pill, PressScale } from "./ui";
+import { BookmarkButton, ReturnRating } from "./place-actions";
+import { PlacePhoto } from "./place-photo";
+import { AvatarStack, ErrorText, Icon, Pill, PressScale, useLargeText } from "./ui";
 
 const ORDINAL = ["1st", "2nd", "3rd"];
-const PLACEHOLDER = require("../../assets/art/spot-distance.webp");
-const GOOGLE_MAPS = require("../../assets/google-maps-attribution.svg");
 
 /** Where the plan is centered, so cards can say how far each pick is. */
 export type Spot = { latitude: number | null; longitude: number | null };
@@ -20,8 +21,9 @@ export type Spot = { latitude: number | null; longitude: number | null };
  * One restaurant pick: photo, name, the facts people scan for, and the reason
  * it fits the group. While voting, a tap ranks it and a butter badge shows where.
  */
-export function PickCard({ candidate, from, rank, winner = false, group, onToggle }: {
+export function PickCard({ candidate, places, from, rank, winner = false, group, onToggle }: {
   candidate: Candidate;
+  places?: MyPlaces;
   from?: Spot;
   rank?: number;
   winner?: boolean;
@@ -31,27 +33,12 @@ export function PickCard({ candidate, from, rank, winner = false, group, onToggl
 }) {
   const palette = usePalette();
   const { place } = candidate;
+  const large = useLargeText();
   const ranked = rank !== undefined;
-  const [broken, setBroken] = useState(false);
-  const photo = broken ? null : photoUrl(place);
-
+  const action = pickAction(places, place.place_id, winner);
+  const update = useUpdatePlace(place);
   const header = (
-    <View>
-      {photo ? (
-        <Image
-          source={photo}
-          recyclingKey={place.place_id}
-          contentFit="cover"
-          transition={180}
-          onError={() => setBroken(true)}
-          accessibilityIgnoresInvertColors
-          style={{ width: "100%", aspectRatio: winner ? 4 / 3 : 16 / 9, backgroundColor: palette.fill }}
-        />
-      ) : (
-        <View style={{ width: "100%", aspectRatio: winner ? 2 : 2.6, backgroundColor: palette.sky, alignItems: "center", justifyContent: "center" }}>
-          <Image source={PLACEHOLDER} style={{ width: 64, height: 64 }} contentFit="contain" accessible={false} />
-        </View>
-      )}
+    <PlacePhoto place={place} winner={winner}>
       {ranked ? (
         <View style={{
           position: "absolute", top: space.sm + space.xs, left: space.sm + space.xs, flexDirection: "row", alignItems: "center", gap: 6,
@@ -65,13 +52,12 @@ export function PickCard({ candidate, from, rank, winner = false, group, onToggl
         </View>
       ) : null}
       {candidate.rank === 1 && !ranked && !winner ? (
-        <View style={{ position: "absolute", top: space.sm + space.xs, left: space.sm + space.xs }}>
+        <View style={{ position: "absolute", top: space.sm + space.xs, left: space.sm + space.xs, right: 100 }}>
           <Pill tone="onArt" icon="rosette" iconColor={tiles.radicchio} label="Top match" />
         </View>
       ) : null}
       {onToggle ? <SelectMark rank={rank} /> : null}
-      {photo ? <Attribution place={place} /> : null}
-    </View>
+    </PlacePhoto>
   );
 
   const content = (
@@ -95,13 +81,14 @@ export function PickCard({ candidate, from, rank, winner = false, group, onToggl
         </View>
       ) : null}
       {winner && group?.length ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xs }}>
+        <View style={{ flexDirection: large ? "column" : "row", alignItems: "center", gap: space.sm, paddingTop: space.xs }}>
           <AvatarStack names={group} size={30} max={6} />
-          <Text maxFontSizeMultiplier={textScale.label} style={{ flex: 1, fontSize: 14, fontWeight: "600", color: palette.secondary }}>
+          <Text maxFontSizeMultiplier={textScale.label} style={{ flexShrink: 1, fontSize: 14, fontWeight: "600", color: palette.secondary }}>
             {group.length === 1 ? "Table for one" : `Table for ${group.length}`}
           </Text>
         </View>
       ) : null}
+      {action?.kind === "rate" ? <ReturnRating place={place} wouldReturn={action.wouldReturn} /> : null}
     </View>
   );
 
@@ -115,27 +102,40 @@ export function PickCard({ candidate, from, rank, winner = false, group, onToggl
     borderColor: ranked ? palette.text : "transparent",
     boxShadow: ranked ? `4px 4px 0 ${palette.text}` : elevation.card,
   };
-  if (!onToggle) return <View style={frame}>{header}{winner ? <Perforation /> : null}{content}</View>;
   return (
-    <PressScale
-      onPress={onToggle}
-      style={frame}
-      accessibilityLabel={`${place.name}${ranked ? `, your ${ORDINAL[rank]} choice` : ""}`}
-      accessibilityHint={ranked ? "Removes it from your top three" : "Adds it to your top three"}
-      accessibilityState={{ selected: ranked }}
-    >
-      {header}
-      {content}
-    </PressScale>
+    <View style={frame}>
+      {onToggle ? (
+        <PressScale
+          onPress={onToggle}
+          accessibilityLabel={`${place.name}${ranked ? `, your ${ORDINAL[rank]} choice` : ""}. ${candidate.reasoning}`}
+          accessibilityHint={ranked ? "Removes it from your top three" : "Adds it to your top three"}
+          accessibilityState={{ selected: ranked }}
+        >
+          {header}
+          {content}
+        </PressScale>
+      ) : <>{header}{winner ? <Perforation /> : null}{content}</>}
+      {/* A sibling press target so saving never changes a vote, including in VoiceOver. */}
+      {action?.kind === "bookmark" ? (
+        <View style={{ position: "absolute", top: 6, right: onToggle ? 50 : 6 }}>
+          <BookmarkButton place={place} saved={action.saved} update={update} onArt />
+        </View>
+      ) : null}
+      {update.isError ? (
+        <View style={{ paddingHorizontal: space.md, paddingBottom: space.md }}>
+          <ErrorText>{errorMessage(update.error)}</ErrorText>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
 /** Rating, cuisine, price and distance with icons, the facts people scan for first. */
 export function Facts({ place, from }: { place: PlaceDetails; from?: Spot }) {
   const palette = usePalette();
-  const item = { flexDirection: "row" as const, alignItems: "center" as const, gap: 4 };
+  const item = { maxWidth: "100%" as const, flexDirection: "row" as const, alignItems: "center" as const, gap: 4 };
   const away = from ? distance(from, place) : null;
-  const text = { fontSize: 14, fontWeight: "600" as const, color: palette.secondary, fontVariant: ["tabular-nums" as const] };
+  const text = { flexShrink: 1, fontSize: 14, fontWeight: "600" as const, color: palette.secondary, fontVariant: ["tabular-nums" as const] };
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.md, rowGap: 4 }}>
       {place.rating ? (
@@ -218,37 +218,3 @@ function SelectMark({ rank }: { rank?: number }) {
 }
 
 const compact = (value: number) => (value >= 1000 ? `${(value / 1000).toFixed(value >= 10_000 ? 0 : 1).replace(/\.0$/, "")}k` : String(value));
-
-/** Google requires its logo and the photo's authors next to its photos, links kept where given. */
-function Attribution({ place }: { place: PlaceDetails }) {
-  const palette = usePalette();
-  const credits = place.photo_credits ?? [];
-  return (
-    <View style={{
-      flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm,
-      paddingHorizontal: space.sm + space.xs, paddingVertical: 6, backgroundColor: "#FFFFFF",
-      borderBottomWidth: 1, borderColor: palette.hairline,
-    }}>
-      <Image source={GOOGLE_MAPS} style={{ width: 82, height: 15 }} contentFit="contain" accessibilityLabel="Google Maps" />
-      {credits.length ? (
-        <Text numberOfLines={1} maxFontSizeMultiplier={textScale.label} style={{ flexShrink: 1, fontSize: 11, color: "#5F6368" }}>
-          Photo:{" "}
-          {credits.map((credit, index) => (
-            <Text key={`${credit.name}-${index}`}>
-              {index ? ", " : ""}
-              {credit.uri ? (
-                <Text accessibilityRole="link" style={{ textDecorationLine: "underline" }} onPress={() => Linking.openURL(credit.uri ?? "")}>
-                  {credit.name}
-                </Text>
-              ) : credit.name}
-            </Text>
-          ))}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-export function openInMaps(place: PlaceDetails) {
-  Linking.openURL(mapsUrl(place));
-}

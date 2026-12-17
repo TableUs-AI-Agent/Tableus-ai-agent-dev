@@ -206,6 +206,12 @@ export type ResolvedLocation = Schemas["LocationOut"];
 export type Constraints = Schemas["ConstraintsIn"];
 export type NewPlan = Schemas["PlanCreateIn"];
 export type ReportReason = Schemas["ReportIn"]["reason"];
+export type MyPlaces = Schemas["MyPlacesOut"];
+export type BeenPlace = Schemas["BeenPlaceOut"];
+export type SavedPlace = Schemas["SavedPlaceOut"];
+export type MyPlace = Schemas["MyPlaceOut"];
+export type Crew = Schemas["CrewOut"];
+export type MyStats = Schemas["MyStatsOut"];
 
 type ApiClient = ReturnType<typeof createApiClient>;
 
@@ -221,6 +227,13 @@ export function createTableUsApi(client: ApiClient) {
     savePushToken: (token: string) => client.put<{ token: string }>("/api/v1/me/push-token", { token }),
     removePushToken: (token: string) =>
       client.delete<{ deleted: boolean }>("/api/v1/me/push-token", { token }),
+    /** Places the viewer's groups chose, and places they saved to try. */
+    myPlaces: () => client.get<MyPlaces>("/api/v1/me/places"),
+    /** Save a suggested place to try, or say whether you'd go back. */
+    updateMyPlace: (placeId: string, body: Schemas["MyPlaceIn"]) =>
+      client.put<MyPlace>(`/api/v1/me/places/${encodeURIComponent(placeId)}`, body),
+    myCrews: () => client.get<Crew[]>("/api/v1/me/crews"),
+    myStats: () => client.get<MyStats>("/api/v1/me/stats"),
     /** App Review only: trades the reviewer's fixed code for a sign-in token hash. */
     reviewSignIn: (email: string, code: string) =>
       client.post<Schemas["ReviewSignInOut"]>("/api/v1/review-sign-in", { email, code }),

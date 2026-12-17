@@ -5,9 +5,9 @@ import { Image } from "expo-image";
 import type { SFSymbol } from "expo-symbols";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActionSheetIOS, ActivityIndicator, Alert, Platform, RefreshControl, ScrollView, Share, Text, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, Share, Text, useWindowDimensions, View } from "react-native";
 
-import { openInMaps, PickCard } from "@/components/pick-card";
+import { PickCard } from "@/components/pick-card";
 import { Pip } from "@/components/pip";
 import { TableScene } from "@/components/table-scene";
 import { Avatar, AvatarStack, Body, Button, Card, Centered, ErrorText, Field, Footer, Footnote, Heading, Icon, Meta, Pill, PressScale, Title, useLargeText } from "@/components/ui";
@@ -16,6 +16,7 @@ import { api, errorMessage } from "@/lib/api";
 import { photoUrl } from "@/lib/format";
 import { joinUrl } from "@/lib/links";
 import { enableNotifications } from "@/lib/notifications";
+import { openInMaps, usePlaces } from "@/lib/places";
 import { useKeys, useMe, useSession } from "@/lib/session";
 import { radius, space, textScale, usePalette } from "@/theme";
 
@@ -33,7 +34,13 @@ function usePlan(id: string) {
     const timer = setInterval(async () => {
       try {
         const { updated_at } = await api.planRevision(id);
-        if (seen.current && updated_at !== seen.current) queryClient.invalidateQueries({ queryKey: keys.plan(id) });
+        if (seen.current && updated_at !== seen.current) {
+          queryClient.invalidateQueries({ queryKey: keys.plan(id) });
+          queryClient.invalidateQueries({ queryKey: keys.plans });
+          queryClient.invalidateQueries({ queryKey: keys.crews });
+          queryClient.invalidateQueries({ queryKey: keys.places });
+          queryClient.invalidateQueries({ queryKey: keys.stats });
+        }
       } catch {
         // Try again on the next tick.
       }
@@ -112,13 +119,13 @@ export default function PlanScreen() {
 }
 
 /** The one thing this viewer should do next; it lives in the docked bar at the bottom. */
-type NextStep = "wishes" | "invite" | "picks" | "vote" | "decided";
+type NextStep = "wishes" | "picks" | "vote" | "decided";
 
 function nextStep(plan: Plan, myWishes: boolean): NextStep {
   if (plan.status === "voting") return "vote";
   if (plan.status === "finalized") return "decided";
   if (!myWishes) return "wishes";
-  return plan.participants.length < 2 ? "invite" : "picks";
+  return "picks";
 }
 
 function PlanBody({ plan, ranking, onToggle, refreshing, onRefresh }: {
@@ -137,6 +144,8 @@ function PlanBody({ plan, ranking, onToggle, refreshing, onRefresh }: {
     mutationFn: () => api.suggest(plan.id, request.trim()),
     onSuccess: (next) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // The note field is gone once picks arrive; don't send it again next time.
+      setRequest("");
       update(next);
     },
   });
@@ -185,7 +194,7 @@ function PlanBody({ plan, ranking, onToggle, refreshing, onRefresh }: {
           } : undefined}
         />
         <People plan={plan} />
-        {plan.participants.length < 2 && plan.status !== "finalized" ? <InviteCard plan={plan} withButton={next !== "invite"} /> : null}
+        {plan.participants.length < 2 && plan.status !== "finalized" ? <InviteCard plan={plan} withButton /> : null}
         {plan.status === "collecting" ? (
           <Collecting
             plan={plan}
@@ -214,20 +223,22 @@ const STEPS: { status: Plan["status"] | "picks"; label: string; icon: SFSymbol }
 /** Where the plan is, like an order tracker: done steps filled, the current one in radicchio. */
 function Progress({ status }: { status: Plan["status"] }) {
   const palette = usePalette();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = useLargeText() || width / fontScale < 340;
   const current = STEPS.findIndex((step) => step.status === status);
   return (
     <View
       accessibilityLabel={`Step ${current + 1} of ${STEPS.length}: ${STEPS[current].label}`}
-      style={{ flexDirection: "row", alignItems: "center" }}
+      style={{ flexDirection: stacked ? "column" : "row", alignItems: stacked ? "flex-start" : "center", gap: stacked ? space.xs : 0 }}
     >
       {STEPS.map((step, index) => {
         const done = index < current || status === "finalized";
         const active = index === current;
         const fill = active && status !== "finalized" ? palette.accent : done ? palette.success : palette.fill;
-        const ink = active || done ? "#FFFFFF" : palette.tertiary;
+        const ink = active && !done ? palette.onAccent : done ? "#FFFFFF" : palette.secondary;
         return (
-          <View key={step.label} style={{ flexDirection: "row", alignItems: "center", flex: index ? 1 : 0 }}>
-            {index ? <View style={{ flex: 1, height: 2, marginHorizontal: 6, borderRadius: 1, backgroundColor: index <= current ? palette.success : palette.fill }} /> : null}
+          <View key={step.label} style={{ flexDirection: "row", alignItems: "center", flex: index && !stacked ? 1 : 0 }}>
+            {index && !stacked ? <View style={{ flex: 1, height: 2, marginHorizontal: 6, borderRadius: 1, backgroundColor: index <= current ? palette.success : palette.fill }} /> : null}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: fill, borderRadius: radius.pill, paddingLeft: 6, paddingRight: 10, paddingVertical: 5 }}>
               <Icon name={done && !active ? "checkmark" : step.icon} fallback="" size={12} color={ink} weight="bold" />
               <Text maxFontSizeMultiplier={textScale.label} style={{ fontSize: 13, fontWeight: "700", color: ink }}>{step.label}</Text>
@@ -243,7 +254,13 @@ function useUpdate(id: string) {
   const keys = useKeys();
   const queryClient = useQueryClient();
   return (next: Plan) => {
+    const previous = queryClient.getQueryData<Plan>(keys.plan(id));
     queryClient.setQueryData(keys.plan(id), next);
+    queryClient.invalidateQueries({ queryKey: keys.crews });
+    if (!previous || next.status !== previous.status || next.participants.length !== previous.participants.length) {
+      queryClient.invalidateQueries({ queryKey: keys.places });
+      queryClient.invalidateQueries({ queryKey: keys.stats });
+    }
     queryClient.invalidateQueries({ queryKey: keys.plans });
   };
 }
@@ -295,6 +312,9 @@ function PlanMenu({ plan }: { plan: Plan }) {
   const update = useUpdate(plan.id);
   const gone = () => {
     queryClient.removeQueries({ queryKey: keys.plan(plan.id) });
+    queryClient.invalidateQueries({ queryKey: keys.crews });
+    queryClient.invalidateQueries({ queryKey: keys.places });
+    queryClient.invalidateQueries({ queryKey: keys.stats });
     queryClient.invalidateQueries({ queryKey: keys.plans });
     router.back();
   };
@@ -374,7 +394,7 @@ function PlanMenu({ plan }: { plan: Plan }) {
 
 function People({ plan }: { plan: Plan }) {
   const palette = usePalette();
-  const large = useLargeText();
+  const rows = useLargeText() || plan.participants.some((person) => person.display_name.length > 10);
   const voting = plan.status === "voting";
   const done = (person: Plan["participants"][number]) => (voting ? person.has_voted : hasWishes(person.constraints));
   const count = plan.participants.filter(done).length;
@@ -391,9 +411,9 @@ function People({ plan }: { plan: Plan }) {
         {plan.participants.map((person) => {
           const finished = plan.status !== "finalized" && done(person);
           return (
-            <View key={person.profile_id} style={{ alignItems: "center", gap: 6, width: large ? 96 : 64 }}>
+            <View key={person.profile_id} style={{ flexDirection: rows ? "row" : "column", alignItems: "center", gap: rows ? space.md : 6, width: rows ? "100%" : 64 }}>
               <Avatar name={person.display_name} size={48} badge={finished ? "done" : person.is_organizer ? "organizer" : undefined} />
-              <Text numberOfLines={1} maxFontSizeMultiplier={textScale.label} style={{ fontSize: 13, fontWeight: "600", color: palette.text }}>{person.display_name}</Text>
+              <Text maxFontSizeMultiplier={textScale.label} style={{ flexShrink: 1, textAlign: rows ? "left" : "center", fontSize: rows ? 16 : 13, fontWeight: "600", color: palette.text }}>{person.display_name}</Text>
             </View>
           );
         })}
@@ -494,29 +514,34 @@ function Collecting({ plan, busy, error, onRequest, onSuggest }: {
 }) {
   const palette = usePalette();
   const large = useLargeText();
-  const enough = plan.participants.length >= 2;
+  const me = useMe();
+  const solo = plan.participants.length < 2;
+  // Without AI consent, this person's wishes and note stay out of the request.
+  const ai = me.data?.ai_consent === true;
   return (
     <>
       <MyWishes plan={plan} />
       <Card tone="tinted">
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
           <View style={{ flex: 1, gap: space.xs }}>
-            <Heading>{busy ? "Pip is on it" : "Ready when everyone is"}</Heading>
+            <Heading>{busy ? "Pip is on it" : solo ? "Try it now, or wait for friends" : "Ready when everyone is"}</Heading>
             <Text style={{ fontSize: 15, lineHeight: 21, color: palette.secondary }}>
               {busy
-                ? "Reading everyone’s wishes and checking real places nearby."
-                : enough
-                  ? "Anyone can ask for picks once the group has added their wishes."
-                  : "Invite at least one more person, then get picks together."}
+                ? "Checking real places nearby against the group’s wishes."
+                : !ai
+                  ? "AI suggestions are off for you, so Pip won’t read your wishes. You can turn them on under You."
+                  : solo
+                    ? "Get picks from your wishes now. When friends join, ask again and Pip plans for everyone."
+                    : "Anyone can ask for picks once the group has added their wishes."}
             </Text>
           </View>
           {large ? null : <Pip pose="think" size={72} float={busy} />}
         </View>
-        {enough ? (
+        {ai ? (
           <Field label="Anything else? (optional)" icon="plus.bubble" placeholder="Close to the theater, good for a birthday" maxLength={500} onChangeText={onRequest} />
         ) : null}
         {error ? <ErrorText>{error}</ErrorText> : null}
-        {enough && onSuggest ? (
+        {onSuggest ? (
           <Button kind="secondary" icon="fork.knife" label={busy ? "Finding places for everyone" : "Get picks without my wishes"} busy={busy} onPress={onSuggest} />
         ) : null}
       </Card>
@@ -550,8 +575,19 @@ function useVoteSaver(plan: Plan, ranking: string[]) {
 
 type VoteState = ReturnType<typeof useVoteSaver>;
 
+function PlacesRetry({ label, retry }: { label: string; retry: () => void }) {
+  const palette = usePalette();
+  return (
+    <Pressable accessibilityRole="button" onPress={retry}
+      style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.5 : 1 })}>
+      <Footnote>{label} <Text style={{ color: palette.accent, fontWeight: "600" }}>Try again</Text></Footnote>
+    </Pressable>
+  );
+}
+
 function Voting({ plan, ranking, onToggle }: { plan: Plan; ranking: string[]; onToggle: (candidateId: string) => void }) {
   const palette = usePalette();
+  const places = usePlaces();
   const router = useRouter();
   const update = useUpdate(plan.id);
   const finalize = useMutation({
@@ -569,11 +605,12 @@ function Voting({ plan, ranking, onToggle }: { plan: Plan; ranking: string[]; on
       <View style={{ gap: space.xs }}>
         <Heading>Rank your top three</Heading>
         <Body muted>Tap in order of preference, here or on the table. Tap again to undo.</Body>
+        {places.isError ? <PlacesRetry label="Couldn’t load bookmarks." retry={() => places.refetch()} /> : null}
       </View>
       <View style={{ gap: space.md }}>
         {plan.candidates.map((candidate) => {
           const position = ranking.indexOf(candidate.id);
-          return <PickCard key={candidate.id} candidate={candidate} from={plan} rank={position >= 0 ? position : undefined} onToggle={() => onToggle(candidate.id)} />;
+          return <PickCard key={candidate.id} candidate={candidate} places={places.data} from={plan} rank={position >= 0 ? position : undefined} onToggle={() => onToggle(candidate.id)} />;
         })}
       </View>
       {plan.viewer_is_organizer && leader ? (
@@ -598,6 +635,7 @@ function Voting({ plan, ranking, onToggle }: { plan: Plan; ranking: string[]; on
 }
 
 function Decided({ plan }: { plan: Plan }) {
+  const places = usePlaces();
   const update = useUpdate(plan.id);
   const reopen = useMutation({ mutationFn: () => api.reopen(plan.id), onSuccess: update });
   const winner = plan.candidates.find((candidate) => candidate.id === plan.finalized_candidate_id);
@@ -611,8 +649,9 @@ function Decided({ plan }: { plan: Plan }) {
         <Pip pose="cheer" size={92} />
       </View>
       {winner ? (
-        <PickCard candidate={winner} from={plan} winner group={plan.participants.map((person) => person.display_name)} />
+        <PickCard candidate={winner} places={places.data} from={plan} winner group={plan.participants.map((person) => person.display_name)} />
       ) : <Body>The chosen place couldn’t be loaded.</Body>}
+      {places.isError ? <PlacesRetry label="Couldn’t load your answer." retry={() => places.refetch()} /> : null}
       {plan.viewer_is_organizer ? (
         <>
           {reopen.isError ? <ErrorText>{errorMessage(reopen.error)}</ErrorText> : null}
@@ -662,7 +701,6 @@ function NextStepBar({ plan, step, ranking, vote, suggest, suggesting, suggestEr
   return (
     <Footer>
       {step === "wishes" ? <Button label="Add your wishes" icon="text.bubble.fill" onPress={() => router.push(`/wishes/${plan.id}`)} /> : null}
-      {step === "invite" ? <Button label="Share invite link" icon="square.and.arrow.up" onPress={() => shareInvite(plan)} /> : null}
       {step === "picks" && suggestError ? <ErrorText>{suggestError}</ErrorText> : null}
       {step === "picks" ? (
         <Button label={suggesting ? "Finding places for everyone" : "Get four picks"} icon="fork.knife" busy={suggesting} onPress={suggest} />

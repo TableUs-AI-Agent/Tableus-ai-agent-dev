@@ -17,6 +17,8 @@ const MATERIAL: Partial<Record<SFSymbol, number>> = {
   "arrow.up.right": 0xf8ce, // arrow_outward
   "arrow.uturn.backward": 0xe166, // undo
   "birthday.cake.fill": 0xe7e9, // cake
+  bookmark: 0xe867, // bookmark_border
+  "bookmark.fill": 0xe866, // bookmark
   calendar: 0xe878, // event
   checkmark: 0xe5ca, // check
   "checkmark.circle.fill": 0xe86c, // check_circle
@@ -51,6 +53,7 @@ const MATERIAL: Partial<Record<SFSymbol, number>> = {
   person: 0xe7fd, // person
   "person.2.fill": 0xe7ef, // group
   "person.3.fill": 0xf233, // groups
+  "person.crop.circle": 0xe853, // account_circle
   "person.fill": 0xe7fd, // person
   plus: 0xe145, // add
   "plus.bubble": 0xe266, // add_comment
@@ -58,6 +61,7 @@ const MATERIAL: Partial<Record<SFSymbol, number>> = {
   "questionmark.circle.fill": 0xe887, // help
   "rectangle.portrait.and.arrow.right": 0xe9ba, // logout
   rosette: 0xea3f, // military_tech
+  sparkles: 0xe65f, // auto_awesome
   "square.and.arrow.up": 0xe80d, // share
   "sun.max.fill": 0xe430, // wb_sunny
   "text.bubble.fill": 0xe0ca, // chat_bubble

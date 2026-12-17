@@ -2,14 +2,15 @@ import type { PlaceDetails } from "@tableus/api-client";
 
 export const price = (level: number) => "$".repeat(Math.max(1, Math.min(level, 4)));
 
-export function mapsUrl(place: PlaceDetails): string {
+export function mapsUrl(place: Pick<PlaceDetails, "name" | "address" | "data_provider" | "place_id">, platform = process.env.EXPO_OS): string {
   const query = encodeURIComponent(`${place.name} ${place.address}`);
+  if (platform === "ios") return `https://maps.apple.com/?daddr=${query}`;
   const id = place.data_provider === "google_maps" ? `&query_place_id=${encodeURIComponent(place.place_id)}` : "";
   return `https://www.google.com/maps/search/?api=1&query=${query}${id}`;
 }
 
 export function initials(name: string): string {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => Array.from(part)[0]?.toUpperCase()).join("") || "?";
 }
 
 /** Place photos are API paths, so they load from the same API the app talks to. */
@@ -43,4 +44,23 @@ export function distance(
   const miles = 3958.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   if (miles > max) return null;
   return miles < 10 ? `${miles.toFixed(1)} mi` : `${Math.round(miles)} mi`;
+}
+
+export function crewNames(names: string[], compact = false): string {
+  if (names.length <= 2) return names.join(" and ");
+  if (compact && names.length > 3) return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+export function crewTime(iso: string, now = Date.now()): string {
+  const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const days = (day(new Date(now)) - day(new Date(iso))) / 86_400_000;
+  if (days < 1) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 7) return `${days} days ago`;
+  if (days < 35) {
+    const weeks = Math.floor(days / 7);
+    return `${weeks} ${weeks === 1 ? "week" : "weeks"} ago`;
+  }
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }

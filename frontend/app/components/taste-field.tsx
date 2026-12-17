@@ -19,7 +19,7 @@ export function TasteField({ value, onChange }: { value: string; onChange: (next
           <button key={item} type="button" className="chip text-sm" onClick={() => add(item)}>+ {item}</button>
         ))}
       </div>
-      <p className="mt-2 text-sm text-moss">Used for every plan you join. Only you can see this.</p>
+      <p className="mt-2 text-sm text-moss">Used for every plan you join. Other people don&apos;t see it; Pip reads it only if you allow AI suggestions.</p>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 
@@ -103,6 +104,11 @@ function EmailCode({ onSignedIn }: { onSignedIn: () => void }) {
         ) : null}
         {error ? <p role="alert" className="text-radicchio">{error}</p> : null}
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Sending…" : "Email me a code"}</button>
+        <p className="text-sm text-moss">
+          By continuing you agree to the{" "}
+          <Link href="/terms" className="underline underline-offset-4">Terms</Link> and{" "}
+          <Link href="/privacy" className="underline underline-offset-4">Privacy Policy</Link>.
+        </p>
       </form>
     );
   }

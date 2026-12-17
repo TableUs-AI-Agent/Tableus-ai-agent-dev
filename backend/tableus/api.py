@@ -4,7 +4,7 @@ from typing import Literal, cast
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from fastapi.responses import RedirectResponse
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import photos, push, review
@@ -22,6 +22,7 @@ from .models import (
     Plan,
     PlanParticipant,
     Profile,
+    ProfilePlace,
     PushToken,
     RecommendationRun,
     Report,
@@ -90,6 +91,7 @@ def _me(profile: Profile, identity) -> MeOut:
         id=profile.id,
         display_name=profile.display_name,
         taste_profile=profile.taste_profile or "",
+        ai_consent=profile.ai_consent,
         can_create_plans=can_create_plans(identity),
     )
 
@@ -110,6 +112,8 @@ async def put_me(body: MeIn, identity: CurrentIdentity, session: DbSession):
     profile.display_name = body.display_name
     if body.taste_profile is not None:
         profile.taste_profile = body.taste_profile.strip()
+    if body.ai_consent is not None:
+        profile.ai_consent = body.ai_consent
     await session.commit()
     return ok(_me(profile, identity))
 
@@ -118,6 +122,17 @@ async def put_me(body: MeIn, identity: CurrentIdentity, session: DbSession):
 async def delete_me(profile: CurrentProfile, session: DbSession):
     await mark_member_plans_changed(session, profile)
     await hand_off_organized_plans(session, profile)
+    await session.execute(delete(ProfilePlace).where(ProfilePlace.profile_id == profile.id))
+    # Reports stay: they are safety records, insert-only for the API (see the privacy policy).
+    # Pick requests don't record who typed them, so clear the notes in every plan
+    # this person was in. The picks themselves stay for everyone else.
+    await session.execute(
+        update(RecommendationRun)
+        .where(RecommendationRun.plan_id.in_(
+            select(PlanParticipant.plan_id).where(PlanParticipant.profile_id == profile.id)
+        ))
+        .values(query="")
+    )
     await session.delete(profile)
     await session.flush()
     # Remove the sign-in before committing so a failure leaves the account intact.
@@ -367,7 +382,10 @@ async def list_plans(profile: CurrentProfile, session: DbSession):
 
 @router.post("/plans", response_model=Envelope[PlanCreated])
 async def create_plan(
-    body: PlanCreateIn, identity: CurrentIdentity, profile: CurrentProfile, session: DbSession
+    body: PlanCreateIn,
+    identity: CurrentIdentity,
+    profile: CurrentProfile,
+    session: DbSession,
 ):
     if not can_create_plans(identity):
         raise HTTPException(status_code=403, detail="Starting plans is invite-only for now")
@@ -512,8 +530,6 @@ async def generate_recommendations(
             .where(PlanParticipant.plan_id == plan.id)
         )
     ).all()
-    if len(rows) < 2:
-        raise HTTPException(status_code=409, detail="Invite at least one more person first")
     check_rate("recommendations", profile.id, get_settings().recommendations_per_hour)
 
     if plan.location_place_id:
@@ -524,6 +540,8 @@ async def generate_recommendations(
     else:
         raise HTTPException(status_code=422, detail="This plan needs a location")
 
+    # Only people who allowed it have their wishes and tastes sent to the AI (App Review
+    # guideline 5.1.2(i)). Everyone else still counts as a diner, with nothing about them.
     diners = [
         Diner(
             cuisines=list((participant.constraints or {}).get("cuisines", [])),
@@ -532,12 +550,16 @@ async def generate_recommendations(
             notes=str((participant.constraints or {}).get("notes", "")),
             taste=member.taste_profile or "",
         )
+        if member.ai_consent
+        else Diner(cuisines=[], dietary_notes=[], max_price_level=None, notes="")
         for participant, member in rows
     ]
-    places = await _places("discover", latitude, longitude, body.query, 20)
+    # The optional "anything else?" note is the asker's own words: it follows the same rule.
+    query = body.query if profile.ai_consent else ""
+    places = await _places("discover", latitude, longitude, query, 20)
     ai = get_ai_provider()
     try:
-        picks = await ai.recommend(body.query, diners, _shortlist(places, diners))
+        picks = await ai.recommend(query, diners, _shortlist(places, diners))
     except ProviderError as exc:
         raise HTTPException(status_code=503, detail="Couldn't get suggestions. Try again.") from exc
     if len(picks) != 4:
@@ -546,7 +568,7 @@ async def generate_recommendations(
         )
     selected = await _places("get_places", [pick.place_id for pick in picks])
 
-    run = RecommendationRun(plan_id=plan.id, query=body.query, provider=ai.name)
+    run = RecommendationRun(plan_id=plan.id, query=query, provider=ai.name)
     session.add(run)
     await session.flush()
     session.add_all([

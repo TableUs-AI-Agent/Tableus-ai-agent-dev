@@ -13,6 +13,7 @@ from sqlalchemy import text
 from tableus.api import router
 from tableus.config import get_settings
 from tableus.db import SessionFactory, init_database
+from tableus.library import router as library_router
 
 settings = get_settings()
 if settings.sentry_dsn:
@@ -87,3 +88,4 @@ async def ready():
 
 
 app.include_router(router)
+app.include_router(library_router)

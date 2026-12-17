@@ -25,7 +25,8 @@
       "codex/mobile-android-large-text": false,
       "codex/mobile-design-references": false,
       "codex/production-environment": false,
-      "codex/app-store-listing": false
+      "codex/app-store-listing": false,
+      "codex/onboarding-home-redesign": false
     }
   },
   "framework": "nextjs",

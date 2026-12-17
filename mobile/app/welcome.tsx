@@ -4,10 +4,9 @@ import { KeyboardAvoidingView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Pip } from "@/components/pip";
-import { TasteField } from "@/components/taste-field";
 import { Body, Button, ErrorText, Field, Footer, Screen, Title } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { useSession } from "@/lib/session";
+import { usePendingJoin, useSession } from "@/lib/session";
 import { space, usePalette } from "@/theme";
 
 export default function Welcome() {
@@ -16,15 +15,16 @@ export default function Welcome() {
   const queryClient = useQueryClient();
   const { signOut } = useSession();
   const [name, setName] = useState("");
-  const [taste, setTaste] = useState("");
+  const invite = usePendingJoin();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
+    if (busy || !name.trim()) return;
     setBusy(true);
     setError(null);
     try {
-      const saved = await api.saveMe({ display_name: name.trim(), taste_profile: taste });
+      const saved = await api.saveMe({ display_name: name.trim() });
       queryClient.setQueryData(["me", saved.id], saved);
     } catch (failure) {
       setError(errorMessage(failure));
@@ -39,21 +39,20 @@ export default function Welcome() {
         footer={
           <Footer>
             {error ? <ErrorText>{error}</ErrorText> : null}
-            <Button label="Continue" busy={busy} disabled={!name.trim()} onPress={save} />
-            <Button label="Sign out" kind="quiet" onPress={signOut} />
+            <Button label={invite ? "Join the plan" : "Continue"} busy={busy} disabled={!name.trim()} onPress={save} />
+            <Button label="Sign out" kind="quiet" disabled={busy} onPress={() => signOut({ keepInvite: true })} />
           </Footer>
         }
       >
-        <View style={{ backgroundColor: palette.sky, paddingTop: insets.top + space.lg, alignItems: "center", borderBottomLeftRadius: 32, borderBottomRightRadius: 32, borderCurve: "continuous" }}>
-          <Pip pose="wave" size={150} />
+        <View style={{ backgroundColor: palette.sky, paddingTop: insets.top + space.sm, paddingBottom: space.sm, alignItems: "center" }}>
+          <Pip pose="wave" size={96} />
         </View>
         <View style={{ paddingHorizontal: space.lg, gap: space.lg }}>
           <View style={{ gap: space.sm }}>
-            <Title size={48}>Nice to meet you</Title>
-            <Body muted>Two quick things so your friends know it’s you and Pip knows what you like.</Body>
+            <Title size={42}>What should we call you?</Title>
+            <Body muted>This is the name your friends see at the table.</Body>
           </View>
-          <Field label="Your name" icon="person" placeholder="First name is fine" autoComplete="given-name" textContentType="givenName" maxLength={100} onChangeText={setName} />
-          <TasteField value={taste} onChange={setTaste} />
+          <Field label="Your name" icon="person" placeholder="First name is fine" autoComplete="given-name" textContentType="givenName" maxLength={100} onChangeText={setName} returnKeyType="done" onSubmitEditing={save} />
         </View>
       </Screen>
     </KeyboardAvoidingView>

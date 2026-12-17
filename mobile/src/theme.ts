@@ -10,6 +10,7 @@ const light = {
   surface: "#FFFFFF",
   /** Secondary fills: quiet buttons, pressed rows, empty photo wells. */
   fill: "#E4ECE0",
+  segment: "#FFFFFF",
   text: "#17301F",
   secondary: "#4C6652",
   tertiary: "#8BA090",
@@ -32,12 +33,15 @@ const light = {
   dangerFill: "#F8E4EC",
   /** The 3D table's sky, used behind Pip art so it sits in the same world. */
   sky: "#B4E9FD",
+  /** The daylight sky baked into hero-table.webp. */
+  heroSky: "#B4E9FD",
 };
 
 const dark: typeof light = {
   background: "#0D1A11",
   surface: "#16271C",
   fill: "#203528",
+  segment: "#405947",
   text: "#EAF1E6",
   secondary: "#9DB3A2",
   tertiary: "#6E8574",
@@ -58,6 +62,7 @@ const dark: typeof light = {
   danger: "#F07AA8",
   dangerFill: "#3A1626",
   sky: "#16384A",
+  heroSky: light.heroSky,
 };
 
 export type Palette = typeof light;

@@ -21,7 +21,7 @@ export function TasteField({ value, onChange }: { value: string; onChange: (next
         placeholder="Allergies, foods you love or avoid, the places you like"
         value={value}
         onChangeText={onChange}
-        hint="Used for every plan you join. Only you can see this."
+        hint="Used for every plan you join. Other people don't see it; Pip reads it only if you allow AI suggestions."
       />
       {left.length ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>

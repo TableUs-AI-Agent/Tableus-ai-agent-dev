@@ -9,12 +9,17 @@ prior log is in git history at `4a944e1`.
   plain-language preferences, AI picks grounded in real places with specific
   reasons, a one-tap vote, and the organizer locks it in. Discover, friends,
   reviews, photo analysis and the 3D tabletop are removed, not hidden.
-- **Groups of 2 to 8, Borda top-three voting.** The organizer can finalize at
+- **Groups of up to 8, Borda top-three voting.** The organizer can finalize at
   any time and reopen. These are simple and already work.
 - **Join by private link.** Anyone with the link signs in by email code and
   joins. Any signed-in person can start a plan (Oct 18, 2026), capped at 5 new
   plans per person and 40 overall per rolling day so paid calls stay bounded.
   Setting `TABLEUS_PLAN_CREATOR_EMAILS` on the API closes it to an allowlist again.
+- **Ask before wishes reach the AI; picks work for one person** (Dec 17, 2026).
+  Each profile records whether its wishes and tastes may go to Gemini (App
+  Review guideline 5.1.2(i)); anyone who hasn't allowed it still counts as a
+  diner with nothing about them sent. A solo organizer can get picks, so a
+  first session shows real output; a friend joining later resets them.
 
 ## Architecture
 

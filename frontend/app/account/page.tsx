@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { AiConsent } from "../components/ai-consent";
 import { AppShell } from "../components/app-shell";
 import { TasteField } from "../components/taste-field";
 import { api, errorMessage } from "../lib/api";
@@ -51,6 +52,13 @@ function Account() {
           {save.isPending ? "Saving…" : save.isSuccess ? "Saved" : "Save changes"}
         </button>
       </form>
+
+      {me.data ? (
+        <section aria-labelledby="ai" className="mt-12 border-t-2 border-sage pt-8">
+          <h2 id="ai" className="text-xl font-bold">AI suggestions</h2>
+          <AiConsent me={me.data} compact />
+        </section>
+      ) : null}
 
       <section className="mt-12 border-t-2 border-sage pt-8">
         <button type="button" className="btn btn-quiet" onClick={async () => { await signOut(); router.replace("/"); }}>Sign out</button>
