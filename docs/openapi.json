@@ -884,14 +884,6 @@
       },
       "PlanCreateIn": {
         "properties": {
-          "invite_profile_ids": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 7,
-            "title": "Invite Profile Ids",
-            "type": "array"
-          },
           "latitude": {
             "anyOf": [
               {

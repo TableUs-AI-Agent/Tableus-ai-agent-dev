@@ -1,7 +1,7 @@
 import type { Crew, ResolvedLocation } from "@tableus/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Text, useWindowDimensions, View } from "react-native";
 
@@ -44,6 +44,7 @@ function PlanForm({ members }: { members?: Crew["members"] }) {
   const keys = useKeys();
   const palette = usePalette();
   const router = useRouter();
+  const navigation = useNavigation();
   const { height } = useWindowDimensions();
   const [sheetHeight, setSheetHeight] = useState(height);
   const queryClient = useQueryClient();
@@ -63,14 +64,15 @@ function PlanForm({ members }: { members?: Crew["members"] }) {
       title: title.trim() || "Dinner",
       location_label: place.label,
       location_place_id: place.place_id,
-      invite_profile_ids: members?.map((person) => person.profile_id),
     }),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: keys.plans });
       queryClient.invalidateQueries({ queryKey: keys.crews });
       queryClient.invalidateQueries({ queryKey: keys.stats });
       queryClient.setQueryData(keys.plan(created.plan.id), created.plan);
-      // The sheet closes and the new plan opens on top of the list.
+      // The sheet closes and the new plan opens on top of the list. If the sheet
+      // was already closed, leave whatever screen is open alone.
+      if (!navigation.isFocused()) return;
       router.dismiss();
       router.push(`/plan/${created.plan.id}`);
     },
@@ -85,6 +87,8 @@ function PlanForm({ members }: { members?: Crew["members"] }) {
       onLayout={({ nativeEvent }) => setSheetHeight(nativeEvent.layout.height)}
       style={{ flex: 1 }}
     >
+      {/* Keep the sheet open while the plan is being made. */}
+      <Stack.Screen options={{ gestureEnabled: !create.isPending, headerLeft: create.isPending ? () => null : () => <CancelButton onPress={() => router.back()} /> }} />
       <Screen
         footer={
           <Footer>
@@ -105,7 +109,7 @@ function PlanForm({ members }: { members?: Crew["members"] }) {
             </View>
           )}
           <Body muted style={{ flex: 1 }}>{members
-            ? `${crewNames(members.map((person) => person.display_name))} will be added and notified.`
+            ? `${crewNames(members.map((person) => person.display_name))} can join with the invite link you'll share next.`
             : "Name the occasion and the area. You’ll share the link next."}</Body>
         </View>
         <Field label="What’s the occasion?" icon="fork.knife" placeholder="Friday dinner" maxLength={120} onChangeText={setTitle} />

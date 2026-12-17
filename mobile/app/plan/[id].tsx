@@ -144,6 +144,8 @@ function PlanBody({ plan, ranking, onToggle, refreshing, onRefresh }: {
     mutationFn: () => api.suggest(plan.id, request.trim()),
     onSuccess: (next) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // The note field is gone once picks arrive; don't send it again next time.
+      setRequest("");
       update(next);
     },
   });
@@ -512,7 +514,10 @@ function Collecting({ plan, busy, error, onRequest, onSuggest }: {
 }) {
   const palette = usePalette();
   const large = useLargeText();
+  const me = useMe();
   const solo = plan.participants.length < 2;
+  // Without AI consent, this person's wishes and note stay out of the request.
+  const ai = me.data?.ai_consent === true;
   return (
     <>
       <MyWishes plan={plan} />
@@ -522,15 +527,19 @@ function Collecting({ plan, busy, error, onRequest, onSuggest }: {
             <Heading>{busy ? "Pip is on it" : solo ? "Try it now, or wait for friends" : "Ready when everyone is"}</Heading>
             <Text style={{ fontSize: 15, lineHeight: 21, color: palette.secondary }}>
               {busy
-                ? "Reading everyone’s wishes and checking real places nearby."
-                : solo
-                  ? "Get picks from your wishes now. When friends join, ask again and Pip plans for everyone."
-                  : "Anyone can ask for picks once the group has added their wishes."}
+                ? "Checking real places nearby against the group’s wishes."
+                : !ai
+                  ? "AI suggestions are off for you, so Pip won’t read your wishes. You can turn them on under You."
+                  : solo
+                    ? "Get picks from your wishes now. When friends join, ask again and Pip plans for everyone."
+                    : "Anyone can ask for picks once the group has added their wishes."}
             </Text>
           </View>
           {large ? null : <Pip pose="think" size={72} float={busy} />}
         </View>
-        <Field label="Anything else? (optional)" icon="plus.bubble" placeholder="Close to the theater, good for a birthday" maxLength={500} onChangeText={onRequest} />
+        {ai ? (
+          <Field label="Anything else? (optional)" icon="plus.bubble" placeholder="Close to the theater, good for a birthday" maxLength={500} onChangeText={onRequest} />
+        ) : null}
         {error ? <ErrorText>{error}</ErrorText> : null}
         {onSuggest ? (
           <Button kind="secondary" icon="fork.knife" label={busy ? "Finding places for everyone" : "Get picks without my wishes"} busy={busy} onPress={onSuggest} />

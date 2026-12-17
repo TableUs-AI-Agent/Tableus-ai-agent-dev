@@ -303,6 +303,23 @@ async def test_only_consenting_people_have_their_wishes_sent_to_the_ai(
     assert "quiet room" not in sent
     assert sum(1 for d in seen if d.dietary_notes) == 1
 
+    # The asker's "anything else?" note follows their own answer.
+    seen_queries = []
+
+    async def spy_query(self, query, diners, places):
+        seen_queries.append(query)
+        return await original(self, query, diners, places)
+
+    monkeypatch.setattr(DeterministicAiProvider, "recommend", spy_query)
+    for user_id in ("demo-guest", "demo-organizer"):
+        again = await client.post(
+            f"/api/v1/plans/{plan_id}/recommendations",
+            headers=as_user(user_id),
+            json={"query": "near the river"},
+        )
+        assert again.status_code == 200, again.text
+    assert seen_queries == ["", "near the river"]
+
 
 async def test_ai_failure_leaves_the_plan_unchanged(client: AsyncClient, monkeypatch) -> None:
     created = await new_plan(client)

@@ -100,6 +100,27 @@ async def test_crews_group_plans_by_who_was_there_and_can_plan_again(
     assert stats["crews"] == 1
     assert stats["places_tried"] >= 1
 
+    # Planning again never adds anyone; the crew joins through the usual invite link.
     again = await new_plan(client, ana, invite_profile_ids=[ben, stranger])
     joined = {person["profile_id"] for person in again["plan"]["participants"]}
-    assert joined == {ana, ben}
+    assert joined == {ana}
+
+
+async def test_a_saved_place_can_be_removed_after_leaving_its_plan(client: AsyncClient) -> None:
+    ana, ben = await people(client, "Ana", "Ben")
+    created = await new_plan(client, ana)
+    plan_id = created["plan"]["id"]
+    await join(client, created, ben)
+    generated = await client.post(
+        f"/api/v1/plans/{plan_id}/recommendations", headers=as_user(ana), json={}
+    )
+    place_id = generated.json()["data"]["candidates"][0]["place"]["place_id"]
+    await client.put(f"/api/v1/me/places/{place_id}", headers=as_user(ben), json={"saved": True})
+    left = await client.post(f"/api/v1/plans/{plan_id}/leave", headers=as_user(ben))
+    assert left.status_code == 200, left.text
+
+    removed = await client.put(
+        f"/api/v1/me/places/{place_id}", headers=as_user(ben), json={"saved": False}
+    )
+    assert removed.status_code == 200, removed.text
+    assert removed.json()["data"]["saved"] is False

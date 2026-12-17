@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .api import _place_details, _place_out, ok
+from .api import _place_details, _place_out, _places, ok
 from .auth import CurrentProfile, DbSession
 from .models import (
     Candidate,
@@ -20,6 +20,7 @@ from .models import (
     ProfilePlace,
     RecommendationRun,
 )
+from .providers.base import Place
 from .schemas import (
     BeenPlaceOut,
     CrewMemberOut,
@@ -73,12 +74,7 @@ async def my_places(profile: CurrentProfile, session: DbSession):
         key=lambda row: cast(datetime, row.saved_at),
         reverse=True,
     )[:PAGE]
-    details = {
-        place.place_id: place
-        for place in await _place_details(
-            profile.id, list(been) + [row.place_id for row in saved]
-        )
-    }
+    details = await _available_details(profile.id, list(been) + [row.place_id for row in saved])
     return ok(MyPlacesOut(
         been=[
             BeenPlaceOut(
@@ -102,6 +98,24 @@ async def my_places(profile: CurrentProfile, session: DbSession):
     ))
 
 
+async def _available_details(viewer_id: str, place_ids: list[str]) -> dict[str, Place]:
+    """Details for the places that still exist. If one has closed for good, the batch
+    fails; then look them up one by one so the rest of the list still shows."""
+    try:
+        return {place.place_id: place for place in await _place_details(viewer_id, place_ids)}
+    except HTTPException as exc:
+        if exc.status_code != 422:
+            raise
+    found: dict[str, Place] = {}
+    for place_id in place_ids:
+        try:
+            found.update({place.place_id: place for place in await _places("get_places", [place_id])})
+        except HTTPException as exc:
+            if exc.status_code != 422:
+                raise
+    return found
+
+
 async def _seen_in_my_plans(session: AsyncSession, profile_id: str, place_id: str) -> bool:
     """Only places TableUs suggested to this person can be saved or rated."""
     return bool(await session.scalar(
@@ -118,13 +132,14 @@ async def _seen_in_my_plans(session: AsyncSession, profile_id: str, place_id: st
 async def update_my_place(
     place_id: str, body: MyPlaceIn, profile: CurrentProfile, session: DbSession
 ):
-    if not await _seen_in_my_plans(session, profile.id, place_id):
-        raise HTTPException(status_code=404, detail="That place isn't in any of your plans")
     row = await session.scalar(
         select(ProfilePlace).where(
             ProfilePlace.profile_id == profile.id, ProfilePlace.place_id == place_id
         )
     )
+    # A place already in someone's list stays editable after they leave its plan.
+    if not row and not await _seen_in_my_plans(session, profile.id, place_id):
+        raise HTTPException(status_code=404, detail="That place isn't in any of your plans")
     if not row:
         row = ProfilePlace(profile_id=profile.id, place_id=place_id)
         session.add(row)

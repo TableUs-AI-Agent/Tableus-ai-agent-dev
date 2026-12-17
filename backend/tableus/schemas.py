@@ -85,7 +85,6 @@ class PlanCreateIn(BaseModel):
     latitude: float | None = Field(default=None, ge=24.0, le=50.0)
     longitude: float | None = Field(default=None, ge=-125.0, le=-66.0)
     # People from an earlier plan to add right away, for "plan again with this crew".
-    invite_profile_ids: list[str] = Field(default_factory=list, max_length=7)
 
     normalize_label = field_validator("location_label", mode="before")(_single_spaced)
 

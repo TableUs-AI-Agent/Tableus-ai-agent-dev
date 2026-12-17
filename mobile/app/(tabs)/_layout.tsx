@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 
 import { pendingJoin } from "@/lib/links";
 import { useMe, usePendingJoin } from "@/lib/session";
@@ -12,6 +12,14 @@ export default function Tabs() {
   const invite = usePendingJoin();
   const me = useMe();
   const canCreate = !!me.data?.can_create_plans;
+  // A quick double tap would otherwise stack two sheets.
+  const lastNew = useRef(0);
+  const openNew = useCallback(() => {
+    const now = Date.now();
+    if (now - lastNew.current < 1000) return;
+    lastNew.current = now;
+    router.push("/new-plan");
+  }, [router]);
 
   // Protected screens leave the stack after sign-in or setup. Keep a real back
   // destination beneath the join, without painting an empty Plans screen first.
@@ -36,7 +44,7 @@ export default function Tabs() {
         hidden={!canCreate}
         disabled
         accessibilityLabel="Start a plan"
-        listeners={{ tabPress: () => router.push("/new-plan") }}
+        listeners={{ tabPress: openNew }}
       >
         <NativeTabs.Trigger.Icon sf="plus.circle.fill" md="add_circle" />
         <NativeTabs.Trigger.Label>New</NativeTabs.Trigger.Label>

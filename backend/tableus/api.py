@@ -4,7 +4,7 @@ from typing import Literal, cast
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from fastapi.responses import RedirectResponse
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import photos, push, review
@@ -123,6 +123,16 @@ async def delete_me(profile: CurrentProfile, session: DbSession):
     await mark_member_plans_changed(session, profile)
     await hand_off_organized_plans(session, profile)
     await session.execute(delete(ProfilePlace).where(ProfilePlace.profile_id == profile.id))
+    # Reports stay: they are safety records, insert-only for the API (see the privacy policy).
+    # Pick requests don't record who typed them, so clear the notes in every plan
+    # this person was in. The picks themselves stay for everyone else.
+    await session.execute(
+        update(RecommendationRun)
+        .where(RecommendationRun.plan_id.in_(
+            select(PlanParticipant.plan_id).where(PlanParticipant.profile_id == profile.id)
+        ))
+        .values(query="")
+    )
     await session.delete(profile)
     await session.flush()
     # Remove the sign-in before committing so a failure leaves the account intact.
@@ -376,7 +386,6 @@ async def create_plan(
     identity: CurrentIdentity,
     profile: CurrentProfile,
     session: DbSession,
-    background: BackgroundTasks,
 ):
     if not can_create_plans(identity):
         raise HTTPException(status_code=403, detail="Starting plans is invite-only for now")
@@ -398,36 +407,8 @@ async def create_plan(
     session.add(plan)
     await session.flush()
     session.add(PlanParticipant(plan_id=plan.id, profile_id=profile.id, constraints={}))
-    # "Plan again with this crew": people who already planned with the organizer join
-    # straight away and get a notification. Anyone else in the list is ignored.
-    invited = await _shared_a_plan(session, profile.id, body.invite_profile_ids)
-    session.add_all([
-        PlanParticipant(plan_id=plan.id, profile_id=member_id, constraints={})
-        for member_id in sorted(invited)
-    ])
     await session.commit()
-    if invited:
-        background.add_task(
-            push.notify_plan, plan.id, profile.id,
-            f"{profile.display_name} started {plan.title}",
-            "You're in. Add what you want, and Pip will find places for everyone.",
-        )
     return ok(PlanCreated(plan=await _plan_out(session, plan, profile.id), share_token=token))
-
-
-async def _shared_a_plan(session: AsyncSession, profile_id: str, other_ids: list[str]) -> set[str]:
-    """The people in other_ids who have been in at least one plan with profile_id."""
-    other_ids = [other for other in other_ids if other != profile_id]
-    if not other_ids:
-        return set()
-    mine = select(PlanParticipant.plan_id).where(PlanParticipant.profile_id == profile_id)
-    return set(
-        await session.scalars(
-            select(PlanParticipant.profile_id)
-            .where(PlanParticipant.plan_id.in_(mine), PlanParticipant.profile_id.in_(other_ids))
-            .distinct()
-        )
-    )
 
 
 async def _check_daily_plan_caps(session: AsyncSession, profile: Profile) -> None:
@@ -573,10 +554,12 @@ async def generate_recommendations(
         else Diner(cuisines=[], dietary_notes=[], max_price_level=None, notes="")
         for participant, member in rows
     ]
-    places = await _places("discover", latitude, longitude, body.query, 20)
+    # The optional "anything else?" note is the asker's own words: it follows the same rule.
+    query = body.query if profile.ai_consent else ""
+    places = await _places("discover", latitude, longitude, query, 20)
     ai = get_ai_provider()
     try:
-        picks = await ai.recommend(body.query, diners, _shortlist(places, diners))
+        picks = await ai.recommend(query, diners, _shortlist(places, diners))
     except ProviderError as exc:
         raise HTTPException(status_code=503, detail="Couldn't get suggestions. Try again.") from exc
     if len(picks) != 4:
@@ -585,7 +568,7 @@ async def generate_recommendations(
         )
     selected = await _places("get_places", [pick.place_id for pick in picks])
 
-    run = RecommendationRun(plan_id=plan.id, query=body.query, provider=ai.name)
+    run = RecommendationRun(plan_id=plan.id, query=query, provider=ai.name)
     session.add(run)
     await session.flush()
     session.add_all([

@@ -763,8 +763,6 @@ export interface components {
         };
         /** PlanCreateIn */
         PlanCreateIn: {
-            /** Invite Profile Ids */
-            invite_profile_ids?: string[];
             /** Latitude */
             latitude?: number | null;
             /** Location Label */
