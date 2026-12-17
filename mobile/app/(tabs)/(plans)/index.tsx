@@ -42,15 +42,7 @@ export default function Plans() {
   const historyOnly = !active.length && decided.length > 0;
   return (
     <>
-      <Stack.Screen options={{
-        headerShown: true,
-        headerRight: canCreate ? () => (
-          <Pressable accessibilityRole="button" accessibilityLabel="Start a plan" onPress={start}
-            style={({ pressed }) => ({ width: 44, height: 44, justifyContent: "center", alignItems: "center", opacity: pressed ? 0.5 : 1 })}>
-            <Icon name="plus" fallback="+" size={24} color={palette.accent} weight="semibold" />
-          </Pressable>
-        ) : undefined,
-      }} />
+      <Stack.Screen options={{ headerShown: true }} />
       <TabList
         query={plans}
         header={me.isError ? <QueryError error={me.error} retry={() => me.refetch()} /> : historyOnly && me.data ? (
