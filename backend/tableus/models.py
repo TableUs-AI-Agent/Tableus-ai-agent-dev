@@ -141,3 +141,19 @@ class Report(Base):
     reason: Mapped[str] = mapped_column(String(40))
     details: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class ProfilePlace(Base):
+    """A place someone saved to try, or said whether they'd go back to.
+
+    Only the Place ID is stored; names and photos are fetched fresh when shown.
+    """
+
+    __tablename__ = "profile_places"
+    __table_args__ = (UniqueConstraint("profile_id", "place_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    profile_id: Mapped[str] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    place_id: Mapped[str] = mapped_column(String(255))
+    saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    would_return: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    rated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

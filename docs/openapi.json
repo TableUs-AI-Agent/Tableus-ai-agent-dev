@@ -1,6 +1,46 @@
 {
   "components": {
     "schemas": {
+      "BeenPlaceOut": {
+        "properties": {
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceOut"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "plan_title": {
+            "title": "Plan Title",
+            "type": "string"
+          },
+          "would_return": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Would Return"
+          }
+        },
+        "required": [
+          "place",
+          "plan_id",
+          "plan_title",
+          "decided_at",
+          "would_return"
+        ],
+        "title": "BeenPlaceOut",
+        "type": "object"
+      },
       "CandidateOut": {
         "properties": {
           "id": {
@@ -79,6 +119,88 @@
         "title": "ConstraintsIn",
         "type": "object"
       },
+      "CrewMemberOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_id",
+          "display_name"
+        ],
+        "title": "CrewMemberOut",
+        "type": "object"
+      },
+      "CrewOut": {
+        "properties": {
+          "last_plan": {
+            "$ref": "#/components/schemas/CrewPlanOut"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/CrewMemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "plan_count": {
+            "title": "Plan Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "members",
+          "plan_count",
+          "last_plan"
+        ],
+        "title": "CrewOut",
+        "type": "object"
+      },
+      "CrewPlanOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "location_label": {
+            "title": "Location Label",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "collecting",
+              "voting",
+              "finalized"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "location_label",
+          "updated_at"
+        ],
+        "title": "CrewPlanOut",
+        "type": "object"
+      },
       "DeletedOut": {
         "properties": {
           "deleted": {
@@ -141,6 +263,57 @@
           "data"
         ],
         "title": "Envelope[MeOut]",
+        "type": "object"
+      },
+      "Envelope_MyPlaceOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MyPlaceOut"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[MyPlaceOut]",
+        "type": "object"
+      },
+      "Envelope_MyPlacesOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MyPlacesOut"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[MyPlacesOut]",
+        "type": "object"
+      },
+      "Envelope_MyStatsOut_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MyStatsOut"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[MyStatsOut]",
         "type": "object"
       },
       "Envelope_PlanCreated_": {
@@ -260,6 +433,27 @@
           "data"
         ],
         "title": "Envelope[ShareTokenOut]",
+        "type": "object"
+      },
+      "Envelope_list_CrewOut__": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/CrewOut"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[list[CrewOut]]",
         "type": "object"
       },
       "Envelope_list_PlanSummaryOut__": {
@@ -433,6 +627,117 @@
         "title": "MeOut",
         "type": "object"
       },
+      "MyPlaceIn": {
+        "description": "Either field may be left out to keep it as it is.",
+        "properties": {
+          "clear_rating": {
+            "default": false,
+            "title": "Clear Rating",
+            "type": "boolean"
+          },
+          "saved": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved"
+          },
+          "would_return": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Would Return"
+          }
+        },
+        "title": "MyPlaceIn",
+        "type": "object"
+      },
+      "MyPlaceOut": {
+        "properties": {
+          "place_id": {
+            "title": "Place Id",
+            "type": "string"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "boolean"
+          },
+          "would_return": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Would Return"
+          }
+        },
+        "required": [
+          "place_id",
+          "saved",
+          "would_return"
+        ],
+        "title": "MyPlaceOut",
+        "type": "object"
+      },
+      "MyPlacesOut": {
+        "properties": {
+          "been": {
+            "items": {
+              "$ref": "#/components/schemas/BeenPlaceOut"
+            },
+            "title": "Been",
+            "type": "array"
+          },
+          "saved": {
+            "items": {
+              "$ref": "#/components/schemas/SavedPlaceOut"
+            },
+            "title": "Saved",
+            "type": "array"
+          }
+        },
+        "required": [
+          "been",
+          "saved"
+        ],
+        "title": "MyPlacesOut",
+        "type": "object"
+      },
+      "MyStatsOut": {
+        "properties": {
+          "crews": {
+            "title": "Crews",
+            "type": "integer"
+          },
+          "dinners_decided": {
+            "title": "Dinners Decided",
+            "type": "integer"
+          },
+          "places_tried": {
+            "title": "Places Tried",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dinners_decided",
+          "places_tried",
+          "crews"
+        ],
+        "title": "MyStatsOut",
+        "type": "object"
+      },
       "ParticipantOut": {
         "properties": {
           "constraints": {
@@ -579,6 +884,14 @@
       },
       "PlanCreateIn": {
         "properties": {
+          "invite_profile_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Invite Profile Ids",
+            "type": "array"
+          },
           "latitude": {
             "anyOf": [
               {
@@ -966,6 +1279,24 @@
         "title": "ReviewSignInOut",
         "type": "object"
       },
+      "SavedPlaceOut": {
+        "properties": {
+          "place": {
+            "$ref": "#/components/schemas/PlaceOut"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "place",
+          "saved_at"
+        ],
+        "title": "SavedPlaceOut",
+        "type": "object"
+      },
       "ShareTokenOut": {
         "properties": {
           "share_token": {
@@ -1322,6 +1653,220 @@
         ]
       }
     },
+    "/api/v1/me/crews": {
+      "get": {
+        "operationId": "my_crews_api_v1_me_crews_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_CrewOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Crews",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/api/v1/me/places": {
+      "get": {
+        "operationId": "my_places_api_v1_me_places_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_MyPlacesOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Places",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/api/v1/me/places/{place_id}": {
+      "put": {
+        "operationId": "update_my_place_api_v1_me_places__place_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "place_id",
+            "required": true,
+            "schema": {
+              "title": "Place Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MyPlaceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_MyPlaceOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update My Place",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
     "/api/v1/me/push-token": {
       "delete": {
         "description": "Stop notifications to this phone, called before signing out.",
@@ -1467,6 +2012,71 @@
           }
         },
         "summary": "Save Push Token",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/api/v1/me/stats": {
+      "get": {
+        "operationId": "my_stats_api_v1_me_stats_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_MyStatsOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Stats",
         "tags": [
           "v1"
         ]

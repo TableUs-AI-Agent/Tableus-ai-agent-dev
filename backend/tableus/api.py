@@ -22,6 +22,7 @@ from .models import (
     Plan,
     PlanParticipant,
     Profile,
+    ProfilePlace,
     PushToken,
     RecommendationRun,
     Report,
@@ -121,6 +122,7 @@ async def put_me(body: MeIn, identity: CurrentIdentity, session: DbSession):
 async def delete_me(profile: CurrentProfile, session: DbSession):
     await mark_member_plans_changed(session, profile)
     await hand_off_organized_plans(session, profile)
+    await session.execute(delete(ProfilePlace).where(ProfilePlace.profile_id == profile.id))
     await session.delete(profile)
     await session.flush()
     # Remove the sign-in before committing so a failure leaves the account intact.
@@ -370,7 +372,11 @@ async def list_plans(profile: CurrentProfile, session: DbSession):
 
 @router.post("/plans", response_model=Envelope[PlanCreated])
 async def create_plan(
-    body: PlanCreateIn, identity: CurrentIdentity, profile: CurrentProfile, session: DbSession
+    body: PlanCreateIn,
+    identity: CurrentIdentity,
+    profile: CurrentProfile,
+    session: DbSession,
+    background: BackgroundTasks,
 ):
     if not can_create_plans(identity):
         raise HTTPException(status_code=403, detail="Starting plans is invite-only for now")
@@ -392,8 +398,36 @@ async def create_plan(
     session.add(plan)
     await session.flush()
     session.add(PlanParticipant(plan_id=plan.id, profile_id=profile.id, constraints={}))
+    # "Plan again with this crew": people who already planned with the organizer join
+    # straight away and get a notification. Anyone else in the list is ignored.
+    invited = await _shared_a_plan(session, profile.id, body.invite_profile_ids)
+    session.add_all([
+        PlanParticipant(plan_id=plan.id, profile_id=member_id, constraints={})
+        for member_id in sorted(invited)
+    ])
     await session.commit()
+    if invited:
+        background.add_task(
+            push.notify_plan, plan.id, profile.id,
+            f"{profile.display_name} started {plan.title}",
+            "You're in. Add what you want, and Pip will find places for everyone.",
+        )
     return ok(PlanCreated(plan=await _plan_out(session, plan, profile.id), share_token=token))
+
+
+async def _shared_a_plan(session: AsyncSession, profile_id: str, other_ids: list[str]) -> set[str]:
+    """The people in other_ids who have been in at least one plan with profile_id."""
+    other_ids = [other for other in other_ids if other != profile_id]
+    if not other_ids:
+        return set()
+    mine = select(PlanParticipant.plan_id).where(PlanParticipant.profile_id == profile_id)
+    return set(
+        await session.scalars(
+            select(PlanParticipant.profile_id)
+            .where(PlanParticipant.plan_id.in_(mine), PlanParticipant.profile_id.in_(other_ids))
+            .distinct()
+        )
+    )
 
 
 async def _check_daily_plan_caps(session: AsyncSession, profile: Profile) -> None:

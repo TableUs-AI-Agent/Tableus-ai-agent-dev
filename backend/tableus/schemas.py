@@ -84,6 +84,8 @@ class PlanCreateIn(BaseModel):
     # Coordinates are accepted only with the deterministic Places provider.
     latitude: float | None = Field(default=None, ge=24.0, le=50.0)
     longitude: float | None = Field(default=None, ge=-125.0, le=-66.0)
+    # People from an earlier plan to add right away, for "plan again with this crew".
+    invite_profile_ids: list[str] = Field(default_factory=list, max_length=7)
 
     normalize_label = field_validator("location_label", mode="before")(_single_spaced)
 
@@ -205,3 +207,60 @@ class ReportOut(BaseModel):
 
 class PushTokenIn(BaseModel):
     token: str = Field(max_length=255, pattern=r"^Expo(nent)?PushToken\[[^\]]+\]$")
+
+
+class BeenPlaceOut(BaseModel):
+    place: PlaceOut
+    plan_id: str
+    plan_title: str
+    decided_at: datetime
+    would_return: bool | None
+
+
+class SavedPlaceOut(BaseModel):
+    place: PlaceOut
+    saved_at: datetime
+
+
+class MyPlacesOut(BaseModel):
+    been: list[BeenPlaceOut]
+    saved: list[SavedPlaceOut]
+
+
+class MyPlaceIn(BaseModel):
+    """Either field may be left out to keep it as it is."""
+
+    saved: bool | None = None
+    would_return: bool | None = None
+    clear_rating: bool = False
+
+
+class MyPlaceOut(BaseModel):
+    place_id: str
+    saved: bool
+    would_return: bool | None
+
+
+class CrewMemberOut(BaseModel):
+    profile_id: str
+    display_name: str
+
+
+class CrewPlanOut(BaseModel):
+    id: str
+    title: str
+    status: PlanStatusValue
+    location_label: str
+    updated_at: datetime
+
+
+class CrewOut(BaseModel):
+    members: list[CrewMemberOut]
+    plan_count: int
+    last_plan: CrewPlanOut
+
+
+class MyStatsOut(BaseModel):
+    dinners_decided: int
+    places_tried: int
+    crews: int
