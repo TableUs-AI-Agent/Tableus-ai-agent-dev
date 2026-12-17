@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 
-import { EmptyList, TabHeader, TabList } from "@/components/tab-list";
+import { EmptyList, TabList } from "@/components/tab-list";
 import { AvatarStack, Body, Icon, useLargeText } from "@/components/ui";
 import { crewKey, useCrews } from "@/lib/crews";
 import { crewNames, crewTime } from "@/lib/format";
@@ -16,7 +16,6 @@ export default function Crews() {
   return (
     <TabList
       query={query}
-      header={<TabHeader title="Crews" />}
       empty={<EmptyList spot="invite">Everyone you plan with shows up here, so next time it&apos;s one tap.</EmptyList>}
       data={crews}
       keyExtractor={crewKey}

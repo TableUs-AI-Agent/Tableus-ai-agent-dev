@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { useNavigation, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Linking, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Linking, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, { Easing, FadeIn, Keyframe, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,7 +9,7 @@ import { Pip } from "@/components/pip";
 import { Body, Button, Footnote, Icon, Title, useLargeText } from "@/components/ui";
 import { pendingJoin } from "@/lib/links";
 import { usePendingJoin } from "@/lib/session";
-import { elevation, radius, space, usePalette } from "@/theme";
+import { elevation, radius, space, textScale, usePalette } from "@/theme";
 
 const HERO = require("../assets/art/hero-table.webp");
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://table-us.com";
@@ -36,7 +36,7 @@ export default function SignIn() {
   const compact = height < 740;
   const short = height < 620;
   const invite = usePendingJoin();
-  const [resume, setResume] = useState(!!invite?.started);
+  const [resume, setResume] = useState(!!invite?.signIn);
   const navigation = useNavigation();
   useEffect(() => {
     if (!resume) return;
@@ -50,7 +50,7 @@ export default function SignIn() {
   const start = (
     <View style={{ gap: space.sm, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: insets.bottom + space.sm }}>
       <Button label="Continue with email" icon="envelope.fill" onPress={() => {
-        if (invite) pendingJoin.start(invite, invite.email, invite.resendAt);
+        if (invite && !invite.signIn) pendingJoin.start(invite);
         router.push("/sign-in-email");
       }} />
       <Footnote style={{ textAlign: "center" }}>
@@ -67,7 +67,13 @@ export default function SignIn() {
       <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={{ flexGrow: 1 }}>
         <View style={{ paddingTop: insets.top, backgroundColor: invite ? palette.sky : palette.heroSky, alignItems: "center" }}>
           {invite ? (
-            <Pip pose="invite" size={Math.min(220, height * 0.31)} />
+            <>
+              <Pressable accessibilityRole="button" onPress={() => pendingJoin.clear(invite)}
+                style={({ pressed }) => ({ alignSelf: "flex-end", justifyContent: "center", minHeight: 44, paddingHorizontal: space.md, opacity: pressed ? 0.5 : 1 })}>
+                <Text maxFontSizeMultiplier={textScale.label} style={{ color: palette.text, fontSize: 15 }}>Skip invite</Text>
+              </Pressable>
+              <Pip pose="invite" size={Math.min(220, height * 0.31)} />
+            </>
           ) : (
             <Image source={HERO} contentFit="cover" contentPosition={short ? { top: "32%" } : "center"} style={{ width, height: Math.min(width / 1.5, height * (short ? 0.25 : 0.31)) }} accessibilityIgnoresInvertColors accessible={false} />
           )}
@@ -78,10 +84,7 @@ export default function SignIn() {
         }}>
           <Title size={width < 360 ? 40 : compact ? 44 : 48}>{invite ? "You're invited" : "Dinner, decided."}</Title>
           {invite ? (
-            <>
-              <Body muted>Join your friends to help pick where to eat.</Body>
-              <Button label="Skip invite" kind="quiet" onPress={() => pendingJoin.clear(invite)} />
-            </>
+            <Body muted>Join your friends to help pick where to eat.</Body>
           ) : <DinnerExample compact={compact} />}
         </View>
         {large ? start : null}

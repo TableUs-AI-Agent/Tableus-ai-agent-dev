@@ -1,7 +1,7 @@
 import { ApiError } from "@tableus/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { Redirect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { Pip } from "@/components/pip";
@@ -27,6 +27,13 @@ export default function Join() {
   const valid = invite?.planId === id;
   const profileId = me.data?.id;
 
+  // Pop back to the existing landing screen on a second link. On cold start
+  // the protected tabs are absent, so dismissTo replaces this lone join route.
+  const destination = !valid ? null : session.status !== "signed-in" ? "/sign-in" : me.data === null ? "/welcome" : null;
+  useFocusEffect(useCallback(() => {
+    if (destination) router.dismissTo(destination);
+  }, [destination, router]));
+
   // Back during a retry abandons this invite instead of immediately pushing it again.
   // Redirects to sign-in or setup must leave it intact.
   const joining = valid && session.status === "signed-in" && me.data !== null;
@@ -40,13 +47,12 @@ export default function Join() {
     let cancelled = false;
     api.joinPlan(id, invite.token)
       .then((plan) => {
-        if (cancelled || pendingJoin.peek() !== invite) return;
-        pendingJoin.clear(invite);
-        queryClient.setQueryData(keys.plan(id), plan);
-        queryClient.invalidateQueries({ queryKey: keys.plans });
         queryClient.invalidateQueries({ queryKey: keys.crews });
         queryClient.invalidateQueries({ queryKey: keys.stats });
         queryClient.invalidateQueries({ queryKey: keys.places });
+        if (cancelled || !pendingJoin.isCurrent(invite)) return;
+        pendingJoin.clear(invite);
+        queryClient.setQueryData(keys.plan(id), plan);
         router.replace(`/plan/${id}`);
       })
       .catch((failure) => {
@@ -55,12 +61,13 @@ export default function Join() {
         const retryable = status === 0 || status === 429 || status >= 500;
         if (!retryable) pendingJoin.clear(invite);
         setError({ message: errorMessage(failure), retryable });
-      });
+      })
+      // Back can cancel navigation, but the server may already have joined us.
+      .finally(() => { queryClient.invalidateQueries({ queryKey: keys.plans }); });
     return () => { cancelled = true; };
   }, [valid, invite, profileId, id, router, queryClient, keys, attempt]);
 
-  if (valid && session.status !== "signed-in") return <Redirect href="/sign-in" />;
-  if (valid && me.data === null) return <Redirect href="/welcome" />;
+  if (destination) return null;
 
   const profileFailed = !profileId && me.isError;
   if (!valid || error || profileFailed) {

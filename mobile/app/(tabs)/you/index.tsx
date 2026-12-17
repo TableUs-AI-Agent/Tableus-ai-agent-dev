@@ -1,11 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Me, MyStats } from "@tableus/api-client";
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Linking, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, RefreshControl, ScrollView, Text, View } from "react-native";
 
-import { QueryError, TabHeader } from "@/components/tab-list";
+import { QueryError } from "@/components/tab-list";
 import { TasteField } from "@/components/taste-field";
-import { Avatar, Button, Card, ErrorText, Field, ListRow, ListSection, Screen, useLargeText } from "@/components/ui";
+import { Avatar, Button, Card, ErrorText, Field, ListRow, ListSection, useLargeText } from "@/components/ui";
 import { askAiConsent } from "@/lib/ai-consent";
 import { api, errorMessage } from "@/lib/api";
 import { useKeys, useMe, useSession } from "@/lib/session";
@@ -16,23 +17,50 @@ const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://table-us.com";
 export default function You() {
   const me = useMe();
   const palette = usePalette();
-  const { signOut } = useSession();
+  const { session } = useSession();
+  const keys = useKeys();
+  const stats = useQuery({ queryKey: keys.stats, queryFn: api.myStats, subscribed: useIsFocused(), enabled: !!me.data });
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function refresh() {
+    setRefreshing(true);
+    try {
+      if (me.data) await stats.refetch();
+      else await me.refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   return (
-    <Screen keyboardInsets>
-      <TabHeader title="You" />
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustKeyboardInsets
+      keyboardDismissMode="interactive"
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.accent} />}
+      contentContainerStyle={{ gap: space.lg, padding: space.md, paddingBottom: space.xxl }}
+    >
       {me.isError ? <QueryError error={me.error} retry={() => me.refetch()} /> : null}
-      {me.isPending ? <ActivityIndicator color={palette.text} /> : me.data ? <Account /> : (
-        <Button label="Sign out" kind="quiet" onPress={signOut} />
-      )}
-    </Screen>
+      {me.isPending ? <ActivityIndicator color={palette.text} /> : null}
+      {me.data ? (
+        <>
+          <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.sm }}>
+            <Avatar name={me.data.display_name} size={84} />
+            <Text maxFontSizeMultiplier={textScale.display} style={{ fontSize: 24, fontWeight: "700", color: palette.text, textAlign: "center" }}>{me.data.display_name}</Text>
+          </View>
+          <Stats stats={stats} />
+          <Account profile={me.data} />
+        </>
+      ) : null}
+      {session.status === "signed-in" ? <AccountActions subject={session.subject} /> : null}
+    </ScrollView>
   );
 }
 
-function Stats() {
+function Stats({ stats }: { stats: UseQueryResult<MyStats> }) {
   const palette = usePalette();
   const large = useLargeText();
-  const keys = useKeys();
-  const stats = useQuery({ queryKey: keys.stats, queryFn: api.myStats, subscribed: useIsFocused() });
   if (stats.isPending) return <ActivityIndicator color={palette.text} />;
   if (stats.isError) return <QueryError error={stats.error} retry={() => stats.refetch()} />;
   const tiles = [
@@ -52,43 +80,24 @@ function Stats() {
   );
 }
 
-function Account() {
-  const palette = usePalette();
-  const me = useMe();
-  const { signOut } = useSession();
+function Account({ profile }: { profile: Me }) {
   const queryClient = useQueryClient();
-  const [name, setName] = useState(me.data?.display_name ?? "");
-  const [taste, setTaste] = useState(me.data?.taste_profile ?? "");
+  const [name, setName] = useState(profile.display_name);
+  const [taste, setTaste] = useState(profile.taste_profile);
 
   const save = useMutation({
     mutationFn: () => api.saveMe({ display_name: name.trim(), taste_profile: taste }),
     onSuccess: (saved) => queryClient.setQueryData(["me", saved.id], saved),
   });
   const consent = useMutation({
-    mutationFn: async () => api.saveMe({ display_name: me.data?.display_name ?? name.trim(), ai_consent: await askAiConsent() }),
+    mutationFn: async () => api.saveMe({ display_name: profile.display_name, ai_consent: await askAiConsent() }),
     onSuccess: (saved) => queryClient.setQueryData(["me", saved.id], saved),
   });
-  const consentLabel = me.data?.ai_consent ? "Allowed" : me.data?.ai_consent === false ? "Off" : "Not set";
-  const remove = useMutation({ mutationFn: () => api.deleteAccount(me.data?.id ?? ""), onSuccess: signOut });
-  const dirty = name.trim() !== (me.data?.display_name ?? "") || taste !== (me.data?.taste_profile ?? "");
-
-  function confirmDelete() {
-    Alert.alert(
-      "Delete your account?",
-      "This removes your profile, wishes and votes. Plans you started with others move to the next person who joined.",
-      [{ text: "Cancel", style: "cancel" }, { text: "Delete account", style: "destructive", onPress: () => remove.mutate() }],
-    );
-  }
+  const consentLabel = profile.ai_consent ? "Allowed" : profile.ai_consent === false ? "Off" : "Not set";
+  const dirty = name.trim() !== profile.display_name || taste !== profile.taste_profile;
 
   return (
     <>
-      <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.sm }}>
-        <Avatar name={name || "?"} size={84} />
-        <Text maxFontSizeMultiplier={textScale.display} style={{ fontSize: 24, fontWeight: "700", color: palette.text, textAlign: "center" }}>{name || "Your profile"}</Text>
-      </View>
-
-      <Stats />
-
       <Card>
         <Field label="Your name" icon="person" value={name} maxLength={100} onChangeText={setName} />
         <TasteField value={taste} onChange={setTaste} />
@@ -113,7 +122,24 @@ function Account() {
         <ListRow icon="doc.text.fill" tint={tiles.slate} title="Terms" accessory="external" onPress={() => Linking.openURL(`${WEB}/terms`)} />
         <ListRow icon="questionmark.circle.fill" tint={tiles.bottle} title="Help and support" accessory="external" onPress={() => Linking.openURL(`${WEB}/support`)} />
       </ListSection>
+    </>
+  );
+}
 
+function AccountActions({ subject }: { subject: string }) {
+  const { signOut } = useSession();
+  const remove = useMutation({ mutationFn: () => api.deleteAccount(subject), onSuccess: () => signOut() });
+
+  function confirmDelete() {
+    Alert.alert(
+      "Delete your account?",
+      "This removes your profile, wishes and votes. Plans you started with others move to the next person who joined.",
+      [{ text: "Cancel", style: "cancel" }, { text: "Delete account", style: "destructive", onPress: () => remove.mutate() }],
+    );
+  }
+
+  return (
+    <>
       <ListSection>
         <ListRow icon="rectangle.portrait.and.arrow.right" tint={tiles.bottle} title="Sign out" accessory="none" onPress={signOut} />
       </ListSection>

@@ -20,7 +20,7 @@ export default function Tabs() {
 
   return (
     <NativeTabs tintColor={palette.accent} indicatorColor={palette.accentTint} labelVisibilityMode="labeled" hidden={!!invite}>
-      <NativeTabs.Trigger name="index">
+      <NativeTabs.Trigger name="(plans)">
         <NativeTabs.Trigger.Icon sf="fork.knife" md="restaurant" />
         <NativeTabs.Trigger.Label>Plans</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>

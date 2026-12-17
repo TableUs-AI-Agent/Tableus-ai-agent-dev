@@ -2,8 +2,9 @@ import type { PlaceDetails } from "@tableus/api-client";
 
 export const price = (level: number) => "$".repeat(Math.max(1, Math.min(level, 4)));
 
-export function mapsUrl(place: PlaceDetails): string {
+export function mapsUrl(place: Pick<PlaceDetails, "name" | "address" | "data_provider" | "place_id">, platform = process.env.EXPO_OS): string {
   const query = encodeURIComponent(`${place.name} ${place.address}`);
+  if (platform === "ios") return `https://maps.apple.com/?daddr=${query}`;
   const id = place.data_provider === "google_maps" ? `&query_place_id=${encodeURIComponent(place.place_id)}` : "";
   return `https://www.google.com/maps/search/?api=1&query=${query}${id}`;
 }

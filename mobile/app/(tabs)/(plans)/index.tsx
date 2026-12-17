@@ -1,11 +1,11 @@
 import type { PlanSummary } from "@tableus/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { useIsFocused, useRouter } from "expo-router";
+import { Stack, useIsFocused, useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 import { SpotArt, SpotTile } from "@/components/art";
 import { Pip } from "@/components/pip";
-import { QueryError, TabHeader, TabList } from "@/components/tab-list";
+import { QueryError, TabList } from "@/components/tab-list";
 import { Body, Button, Card, Centered, Footnote, Heading, Icon, Meta, Pill, PressScale, Title, useLargeText } from "@/components/ui";
 import { api } from "@/lib/api";
 import { since } from "@/lib/format";
@@ -28,43 +28,56 @@ export default function Plans() {
   const plans = useQuery({ queryKey: keys.plans, queryFn: api.listPlans, subscribed: focused && !invite });
   const canCreate = !!me.data?.can_create_plans;
   const start = () => router.push("/new-plan");
-  if (invite) return <Centered><ActivityIndicator color={palette.text} /></Centered>;
+  const large = useLargeText();
+  if (invite) return (
+    <Centered>
+      <Stack.Screen options={{ headerShown: false }} />
+      <ActivityIndicator color={palette.text} />
+    </Centered>
+  );
 
   const list = [...(plans.data ?? [])].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   const active = list.filter((plan) => plan.status !== "finalized");
   const decided = list.filter((plan) => plan.status === "finalized");
+  const historyOnly = !active.length && decided.length > 0;
   return (
-    <TabList
-      query={plans}
-      header={
-        <>
-          <TabHeader title="Plans" action={canCreate ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Start a plan" onPress={start}
-              style={({ pressed }) => ({ width: 44, height: 44, justifyContent: "center", alignItems: "center", opacity: pressed ? 0.5 : 1 })}>
-              <Icon name="plus" fallback="+" size={26} color={palette.accent} weight="semibold" />
-            </Pressable>
-          ) : null} />
-          {me.isError ? <QueryError error={me.error} retry={() => me.refetch()} /> : null}
-          {!active.length && decided.length > 0 && me.data ? (
-            <Card>
-              {canCreate ? <Button label="Start a plan" icon="plus" onPress={start} /> : (
-                <Body muted>Got an invite? Open the link your friend sent you.</Body>
-              )}
-            </Card>
-          ) : null}
-        </>
-      }
-      empty={me.data ? <Empty canCreate={canCreate} onStart={start} /> : <View />}
-      loading={<SkeletonCard />}
-      data={[...active, ...decided]}
-      keyExtractor={(plan) => plan.id}
-      renderItem={({ item, index }) => item.status !== "finalized" ? <PlanCard plan={item} /> : (
-        <View style={{ gap: space.sm + space.xs }}>
-          {index === active.length ? <Heading>Decided</Heading> : null}
-          <PlanRow plan={item} />
-        </View>
-      )}
-    />
+    <>
+      <Stack.Screen options={{
+        headerShown: true,
+        headerRight: canCreate ? () => (
+          <Pressable accessibilityRole="button" accessibilityLabel="Start a plan" onPress={start}
+            style={({ pressed }) => ({ width: 44, height: 44, justifyContent: "center", alignItems: "center", opacity: pressed ? 0.5 : 1 })}>
+            <Icon name="plus" fallback="+" size={24} color={palette.accent} weight="semibold" />
+          </Pressable>
+        ) : undefined,
+      }} />
+      <TabList
+        query={plans}
+        header={me.isError ? <QueryError error={me.error} retry={() => me.refetch()} /> : historyOnly && me.data ? (
+          <Card style={{ flexDirection: large ? "column" : "row", alignItems: large ? "stretch" : "center" }}>
+            {large ? null : <SpotTile spot={canCreate ? "wishes" : "invite"} size={64} />}
+            <View style={{ flex: large ? undefined : 1, gap: space.sm }}>
+              {canCreate ? (
+                <>
+                  <Body style={{ fontWeight: "600" }}>Ready for the next one?</Body>
+                  <Button size="small" label="Start a plan" icon="plus" onPress={start} />
+                </>
+              ) : <Body muted>Got an invite? Open the link your friend sent you.</Body>}
+            </View>
+          </Card>
+        ) : null}
+        empty={me.data ? <Empty canCreate={canCreate} onStart={start} /> : <View />}
+        loading={<SkeletonCard />}
+        data={[...active, ...decided]}
+        keyExtractor={(plan) => plan.id}
+        renderItem={({ item, index }) => item.status !== "finalized" ? <PlanCard plan={item} /> : (
+          <View style={{ gap: space.sm + space.xs }}>
+            {index === active.length ? <Heading>Decided</Heading> : null}
+            <PlanRow plan={item} />
+          </View>
+        )}
+      />
+    </>
   );
 }
 

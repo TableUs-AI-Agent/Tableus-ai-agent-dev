@@ -5,9 +5,9 @@ import { Image } from "expo-image";
 import type { SFSymbol } from "expo-symbols";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActionSheetIOS, ActivityIndicator, Alert, Platform, RefreshControl, ScrollView, Share, Text, useWindowDimensions, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, Share, Text, useWindowDimensions, View } from "react-native";
 
-import { openInMaps, PickCard } from "@/components/pick-card";
+import { PickCard } from "@/components/pick-card";
 import { Pip } from "@/components/pip";
 import { TableScene } from "@/components/table-scene";
 import { Avatar, AvatarStack, Body, Button, Card, Centered, ErrorText, Field, Footer, Footnote, Heading, Icon, Meta, Pill, PressScale, Title, useLargeText } from "@/components/ui";
@@ -16,6 +16,7 @@ import { api, errorMessage } from "@/lib/api";
 import { photoUrl } from "@/lib/format";
 import { joinUrl } from "@/lib/links";
 import { enableNotifications } from "@/lib/notifications";
+import { openInMaps, usePlaces } from "@/lib/places";
 import { useKeys, useMe, useSession } from "@/lib/session";
 import { radius, space, textScale, usePalette } from "@/theme";
 
@@ -565,8 +566,19 @@ function useVoteSaver(plan: Plan, ranking: string[]) {
 
 type VoteState = ReturnType<typeof useVoteSaver>;
 
+function PlacesRetry({ label, retry }: { label: string; retry: () => void }) {
+  const palette = usePalette();
+  return (
+    <Pressable accessibilityRole="button" onPress={retry}
+      style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.5 : 1 })}>
+      <Footnote>{label} <Text style={{ color: palette.accent, fontWeight: "600" }}>Try again</Text></Footnote>
+    </Pressable>
+  );
+}
+
 function Voting({ plan, ranking, onToggle }: { plan: Plan; ranking: string[]; onToggle: (candidateId: string) => void }) {
   const palette = usePalette();
+  const places = usePlaces();
   const router = useRouter();
   const update = useUpdate(plan.id);
   const finalize = useMutation({
@@ -584,11 +596,12 @@ function Voting({ plan, ranking, onToggle }: { plan: Plan; ranking: string[]; on
       <View style={{ gap: space.xs }}>
         <Heading>Rank your top three</Heading>
         <Body muted>Tap in order of preference, here or on the table. Tap again to undo.</Body>
+        {places.isError ? <PlacesRetry label="Couldn’t load bookmarks." retry={() => places.refetch()} /> : null}
       </View>
       <View style={{ gap: space.md }}>
         {plan.candidates.map((candidate) => {
           const position = ranking.indexOf(candidate.id);
-          return <PickCard key={candidate.id} candidate={candidate} from={plan} rank={position >= 0 ? position : undefined} onToggle={() => onToggle(candidate.id)} />;
+          return <PickCard key={candidate.id} candidate={candidate} places={places.data} from={plan} rank={position >= 0 ? position : undefined} onToggle={() => onToggle(candidate.id)} />;
         })}
       </View>
       {plan.viewer_is_organizer && leader ? (
@@ -613,6 +626,7 @@ function Voting({ plan, ranking, onToggle }: { plan: Plan; ranking: string[]; on
 }
 
 function Decided({ plan }: { plan: Plan }) {
+  const places = usePlaces();
   const update = useUpdate(plan.id);
   const reopen = useMutation({ mutationFn: () => api.reopen(plan.id), onSuccess: update });
   const winner = plan.candidates.find((candidate) => candidate.id === plan.finalized_candidate_id);
@@ -626,8 +640,9 @@ function Decided({ plan }: { plan: Plan }) {
         <Pip pose="cheer" size={92} />
       </View>
       {winner ? (
-        <PickCard candidate={winner} from={plan} winner group={plan.participants.map((person) => person.display_name)} />
+        <PickCard candidate={winner} places={places.data} from={plan} winner group={plan.participants.map((person) => person.display_name)} />
       ) : <Body>The chosen place couldn’t be loaded.</Body>}
+      {places.isError ? <PlacesRetry label="Couldn’t load your answer." retry={() => places.refetch()} /> : null}
       {plan.viewer_is_organizer ? (
         <>
           {reopen.isError ? <ErrorText>{errorMessage(reopen.error)}</ErrorText> : null}

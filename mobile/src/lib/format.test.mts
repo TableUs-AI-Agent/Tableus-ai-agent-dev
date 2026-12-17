@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { crewNames, crewTime, distance, initials } from "./format.ts";
+import { crewNames, crewTime, distance, initials, mapsUrl } from "./format.ts";
+
+test("Directions sends the full destination to Apple Maps on iOS and keeps Google place IDs elsewhere", () => {
+  const place = { name: "Bún & Co", address: "123 Main St #4, Chicago", data_provider: "google_maps", place_id: "id/1" } as const;
+  const ios = new URL(mapsUrl(place, "ios"));
+  assert.equal(ios.hostname, "maps.apple.com");
+  assert.equal(ios.searchParams.get("daddr"), "Bún & Co 123 Main St #4, Chicago");
+  assert.equal(new URL(mapsUrl(place, "android")).searchParams.get("query_place_id"), place.place_id);
+});
 
 test("distance reads like a restaurant app and skips plans without a spot", () => {
   const plan = { latitude: 40.7359, longitude: -73.9911 };

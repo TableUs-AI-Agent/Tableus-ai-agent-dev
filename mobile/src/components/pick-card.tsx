@@ -1,14 +1,16 @@
-import type { Candidate, PlaceDetails } from "@tableus/api-client";
+import type { Candidate, MyPlaces, PlaceDetails } from "@tableus/api-client";
 import type { SFSymbol } from "expo-symbols";
-import { ActivityIndicator, Linking, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { errorMessage } from "@/lib/api";
-import { usePlaces, useUpdatePlace } from "@/lib/places";
-import { distance, mapsUrl, price } from "@/lib/format";
+import { distance, price } from "@/lib/format";
+import { pickAction } from "@/lib/place-state";
+import { useUpdatePlace } from "@/lib/places";
 import { elevation, fonts, radius, space, textScale, tiles, usePalette } from "@/theme";
 
+import { BookmarkButton, ReturnRating } from "./place-actions";
 import { PlacePhoto } from "./place-photo";
-import { AvatarStack, Button, ErrorText, Icon, Pill, PressScale, useLargeText } from "./ui";
+import { AvatarStack, ErrorText, Icon, Pill, PressScale, useLargeText } from "./ui";
 
 const ORDINAL = ["1st", "2nd", "3rd"];
 
@@ -19,8 +21,9 @@ export type Spot = { latitude: number | null; longitude: number | null };
  * One restaurant pick: photo, name, the facts people scan for, and the reason
  * it fits the group. While voting, a tap ranks it and a butter badge shows where.
  */
-export function PickCard({ candidate, from, rank, winner = false, group, onToggle }: {
+export function PickCard({ candidate, places, from, rank, winner = false, group, onToggle }: {
   candidate: Candidate;
+  places?: MyPlaces;
   from?: Spot;
   rank?: number;
   winner?: boolean;
@@ -32,6 +35,8 @@ export function PickCard({ candidate, from, rank, winner = false, group, onToggl
   const { place } = candidate;
   const large = useLargeText();
   const ranked = rank !== undefined;
+  const action = pickAction(places, place.place_id, winner);
+  const update = useUpdatePlace(place);
   const header = (
     <PlacePhoto place={place} winner={winner}>
       {ranked ? (
@@ -47,7 +52,7 @@ export function PickCard({ candidate, from, rank, winner = false, group, onToggl
         </View>
       ) : null}
       {candidate.rank === 1 && !ranked && !winner ? (
-        <View style={{ position: "absolute", top: space.sm + space.xs, left: space.sm + space.xs }}>
+        <View style={{ position: "absolute", top: space.sm + space.xs, left: space.sm + space.xs, right: 100 }}>
           <Pill tone="onArt" icon="rosette" iconColor={tiles.radicchio} label="Top match" />
         </View>
       ) : null}
@@ -83,6 +88,7 @@ export function PickCard({ candidate, from, rank, winner = false, group, onToggl
           </Text>
         </View>
       ) : null}
+      {action?.kind === "rate" ? <ReturnRating place={place} wouldReturn={action.wouldReturn} /> : null}
     </View>
   );
 
@@ -110,36 +116,16 @@ export function PickCard({ candidate, from, rank, winner = false, group, onToggl
         </PressScale>
       ) : <>{header}{winner ? <Perforation /> : null}{content}</>}
       {/* A sibling press target so saving never changes a vote, including in VoiceOver. */}
-      <Bookmark place={place} />
-    </View>
-  );
-}
-
-function Bookmark({ place }: { place: PlaceDetails }) {
-  const palette = usePalette();
-  const places = usePlaces();
-  const update = useUpdatePlace(place);
-  const saved = !!places.data?.saved.some((item) => item.place.place_id === place.place_id);
-  const selected = update.isPending && "saved" in update.variables ? update.variables.saved : saved;
-  const label = selected ? "Saved to try" : "Save to try";
-  return (
-    <View style={{ borderTopWidth: 1, borderColor: palette.hairline, paddingHorizontal: space.md, paddingVertical: space.xs }}>
-      {places.isPending ? <ActivityIndicator style={{ height: 44 }} color={palette.secondary} /> : !places.data ? (
-        <Button label="Retry bookmarks" kind="quiet" icon="arrow.clockwise" onPress={() => places.refetch()} />
-      ) : (
-        <PressScale
-          accessibilityLabel={`${label}, ${place.name}`}
-          accessibilityHint={selected ? "Removes this place from Want to try" : "Adds this place to Want to try"}
-          accessibilityState={{ selected }}
-          onPress={() => update.mutate({ saved: !saved })}
-          disabled={update.isPending}
-          style={{ minHeight: 44, flexDirection: "row", gap: space.sm, alignItems: "center", justifyContent: "center" }}
-        >
-          <Icon name={selected ? "bookmark.fill" : "bookmark"} fallback="" size={18} color={palette.accent} />
-          <Text maxFontSizeMultiplier={textScale.control} style={{ flexShrink: 1, fontWeight: "600", fontSize: 15, color: palette.accent }}>{label}</Text>
-        </PressScale>
-      )}
-      {update.isError ? <ErrorText>{errorMessage(update.error)}</ErrorText> : null}
+      {action?.kind === "bookmark" ? (
+        <View style={{ position: "absolute", top: 6, right: onToggle ? 50 : 6 }}>
+          <BookmarkButton place={place} saved={action.saved} update={update} onArt />
+        </View>
+      ) : null}
+      {update.isError ? (
+        <View style={{ paddingHorizontal: space.md, paddingBottom: space.md }}>
+          <ErrorText>{errorMessage(update.error)}</ErrorText>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -232,7 +218,3 @@ function SelectMark({ rank }: { rank?: number }) {
 }
 
 const compact = (value: number) => (value >= 1000 ? `${(value / 1000).toFixed(value >= 10_000 ? 0 : 1).replace(/\.0$/, "")}k` : String(value));
-
-export function openInMaps(place: PlaceDetails) {
-  Linking.openURL(mapsUrl(place));
-}

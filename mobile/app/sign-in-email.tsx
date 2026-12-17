@@ -4,8 +4,9 @@ import { KeyboardAvoidingView, View } from "react-native";
 
 import { Body, Button, ErrorText, Field, Footer, Footnote, Screen, Title, useLargeText } from "@/components/ui";
 import { api, DEMO_PEOPLE, errorMessage } from "@/lib/api";
-import { pendingJoin } from "@/lib/links";
+import { pendingJoin, SIGN_IN_LIFETIME } from "@/lib/links";
 import { usePendingJoin, useSession } from "@/lib/session";
+import { cooldownSeconds, sendError, startCooldown, validCode } from "@/lib/sign-in-code";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { space } from "@/theme";
 
@@ -21,57 +22,70 @@ export default function SignInEmail() {
 function EmailCode() {
   const invite = usePendingJoin();
   const large = useLargeText();
-  const [email, setEmail] = useState(invite?.email ?? "");
-  const [sentTo, setSentTo] = useState<string | null>(invite?.email ?? null);
+  const [email, setEmail] = useState(invite?.signIn?.email ?? "");
+  const [step, setStep] = useState(invite?.signIn);
+  const sentTo = step?.email;
+  const address = email.trim().toLowerCase();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"send" | "verify" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [resendAt, setResendAt] = useState(invite?.resendAt ?? 0);
-  const [seconds, setSeconds] = useState(() => secondsLeft(resendAt));
+  const [seconds, setSeconds] = useState(() => cooldownSeconds(address, step?.email ? step.startedAt : undefined));
 
   useEffect(() => {
-    if (!resendAt) return;
+    if (step?.email) startCooldown(step.email, step.startedAt);
+    if (!cooldownSeconds(address)) return;
     const timer = setInterval(() => {
-      const remaining = secondsLeft(resendAt);
-      setSeconds(remaining);
-      if (!remaining) clearInterval(timer);
+      const left = cooldownSeconds(address);
+      setSeconds(left);
+      if (!left) clearInterval(timer);
     }, 1000);
     return () => clearInterval(timer);
-  }, [resendAt]);
+  }, [address, step]);
+
+  useEffect(() => {
+    if (!step) return;
+    const timer = setTimeout(() => {
+      setStep(undefined);
+      setEmail("");
+      setCode("");
+      setError(null);
+      setSeconds(0);
+    }, Math.max(0, step.startedAt + SIGN_IN_LIFETIME - Date.now()));
+    return () => clearTimeout(timer);
+  }, [step]);
 
   async function send() {
-    if (busy || (sentTo && seconds)) return;
-    const address = email.trim().toLowerCase();
+    if (busy || cooldownSeconds(address)) return;
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) {
       setError("Couldn't send a code to that address. Check it and try again.");
       return;
     }
     setBusy("send");
     setError(null);
-    let failed = false;
+    let failureMessage: string | null = null;
     try {
       const result = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
-      failed = !!result.error;
-    } catch {
-      failed = true;
+      if (result.error) failureMessage = sendError(result.error);
+    } catch (failure) {
+      failureMessage = sendError(failure);
     }
     // A previous code or the App Review code can still work when sending fails.
-    const until = Date.now() + 30_000;
-    setResendAt(until);
-    setSeconds(30);
-    setSentTo(address);
-    if (invite) pendingJoin.start(invite, address, until);
-    if (failed) setError("Couldn't send a new code just now. Enter one you already have, or try again shortly.");
+    const startedAt = Date.now();
+    setSeconds(cooldownSeconds(address, startedAt));
+    setStep({ email: address, startedAt });
+    setError(failureMessage);
+    if (invite) pendingJoin.start(invite, address, startedAt);
+    if (!failureMessage) setCode("");
     setBusy(null);
   }
 
   async function verify() {
-    if (busy || !sentTo || code.trim().length < 6) return;
+    if (busy || !sentTo || !validCode(code) || Date.now() - step.startedAt >= SIGN_IN_LIFETIME) return;
     setBusy("verify");
     setError(null);
     try {
-      const { error: failure } = await supabase.auth.verifyOtp({ email: sentTo, token: code.trim(), type: "email" });
-      if (failure && !(await signInForReview(sentTo, code.trim()))) {
+      const { error: failure } = await supabase.auth.verifyOtp({ email: sentTo, token: code, type: "email" });
+      if (failure && !(await signInForReview(sentTo, code))) {
         setError("That code didn't work. Check the latest email, or send a new code.");
       }
     } catch (failure) {
@@ -82,8 +96,9 @@ function EmailCode() {
   }
 
   function changeEmail() {
-    if (invite) pendingJoin.start(invite);
-    setSentTo(null);
+    const startedAt = Date.now();
+    if (invite) pendingJoin.start(invite, undefined, startedAt);
+    setStep({ startedAt });
     setCode("");
     setError(null);
   }
@@ -92,15 +107,15 @@ function EmailCode() {
     <Screen footer={
       <Footer>
         {sentTo ? (
-          <Button label="Sign in" busy={busy === "verify"} disabled={!!busy || code.trim().length < 6} onPress={verify} />
+          <Button label="Sign in" busy={busy === "verify"} disabled={!!busy || !validCode(code)} onPress={verify} />
         ) : (
-          <Button label="Email me a code" busy={busy === "send"} disabled={!email.includes("@")} onPress={send} />
+          <Button label="Email me a code" busy={busy === "send"} disabled={!email.includes("@") || seconds > 0} onPress={send} />
         )}
       </Footer>
     }>
       <View style={{ gap: space.sm }}>
         <Title size={42}>{sentTo ? "Check your email" : "What's your email?"}</Title>
-        <Body muted>{sentTo ? `Enter the code we sent to ${sentTo}.` : "We'll send you a code. No password needed."}</Body>
+        <Body muted>{sentTo ? `Enter the six-digit code for ${sentTo}.` : "We'll send you a code. No password needed."}</Body>
       </View>
       <View style={{ gap: space.sm }}>
         {sentTo ? (
@@ -111,9 +126,9 @@ function EmailCode() {
             keyboardType="number-pad"
             autoComplete="one-time-code"
             textContentType="oneTimeCode"
-            maxLength={10}
+            maxLength={6}
             value={code}
-            onChangeText={setCode}
+            onChangeText={(value) => setCode(value.replace(/\D/g, ""))}
             onSubmitEditing={verify}
             style={{ fontSize: 24, letterSpacing: large ? 2 : 6, fontVariant: ["tabular-nums"] }}
             autoFocus
@@ -132,12 +147,16 @@ function EmailCode() {
             autoFocus
             value={email}
             editable={!busy}
-            onChangeText={setEmail}
+            onChangeText={(value) => {
+              setEmail(value);
+              setSeconds(cooldownSeconds(value.trim().toLowerCase()));
+            }}
             onSubmitEditing={send}
             returnKeyType="send"
           />
         )}
         {error ? <ErrorText>{error}</ErrorText> : null}
+        {!sentTo && seconds > 0 ? <Footnote>You can request another code in {seconds}s.</Footnote> : null}
         {sentTo ? (
           <View style={{ flexDirection: large ? "column" : "row", flexWrap: "wrap", justifyContent: "space-between" }}>
             <Button kind="quiet" size="small" label={seconds ? `Resend code (${seconds}s)` : "Resend code"} disabled={!!busy || seconds > 0} busy={busy === "send"} onPress={send} />
@@ -147,10 +166,6 @@ function EmailCode() {
       </View>
     </Screen>
   );
-}
-
-function secondsLeft(until: number) {
-  return Math.max(0, Math.ceil((until - Date.now()) / 1000));
 }
 
 /**

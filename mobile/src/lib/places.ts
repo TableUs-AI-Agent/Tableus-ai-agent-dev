@@ -1,9 +1,16 @@
 import type { MyPlaces, PlaceDetails } from "@tableus/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
+import { Linking } from "react-native";
 
 import { api } from "./api";
+import { mapsUrl } from "./format";
+import { applyPlaceUpdate } from "./place-state";
 import { useKeys } from "./session";
+
+export function openInMaps(place: PlaceDetails) {
+  Linking.openURL(mapsUrl(place));
+}
 
 export function usePlaces() {
   const keys = useKeys();
@@ -19,15 +26,9 @@ export function useUpdatePlace(place: PlaceDetails) {
       api.updateMyPlace(place.place_id, { clear_rating: false, ...change }),
     onSuccess: async (updated) => {
       await client.cancelQueries({ queryKey: keys.places });
-      client.setQueryData<MyPlaces>(keys.places, (current) => {
-        if (!current) return current;
-        const matches = (entry: { place: PlaceDetails }) => entry.place.place_id === updated.place_id;
-        const saved = updated.saved
-          ? current.saved.some(matches) ? current.saved : [{ place, saved_at: new Date().toISOString() }, ...current.saved]
-          : current.saved.filter((entry) => !matches(entry));
-        const been = current.been.map((entry) => matches(entry) ? { ...entry, would_return: updated.would_return } : entry);
-        return { saved, been };
-      });
+      client.setQueryData<MyPlaces>(keys.places, (current) =>
+        current ? applyPlaceUpdate(current, place, updated) : current
+      );
       client.invalidateQueries({ queryKey: keys.places });
     },
   });

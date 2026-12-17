@@ -18,7 +18,8 @@ function memoryStorage() {
 test("universal and app join links keep the token out of the navigation path", async () => {
   for (const path of [`https://links.table-us.com/join/${plan}?token=${token}`, `tableus://join/${plan}#token=${token}`]) {
     assert.equal(rewriteIncomingLink(path), `/join/${plan}`);
-    assert.deepEqual(pendingJoin.peek(), { planId: plan, token });
+    assert.equal(pendingJoin.peek()?.planId, plan);
+    assert.equal(pendingJoin.peek()?.token, token);
     await pendingJoin.clear(pendingJoin.peek());
   }
 });
@@ -39,11 +40,12 @@ test("an invite received before startup survives a trip to Mail and is consumed 
   const first = createPendingJoin();
   await first.set(plan, token);
   await first.restore(store);
-  await first.start(first.peek()!, "sam@example.com", 30_000);
+  await first.start(first.peek()!, "sam@example.com");
 
   const relaunched = createPendingJoin();
   await relaunched.restore(store);
-  assert.deepEqual(relaunched.peek(), { planId: plan, token, started: true, email: "sam@example.com", resendAt: 30_000 });
+  assert.deepEqual(relaunched.peek(), first.peek());
+  assert.equal(relaunched.peek()?.signIn?.email, "sam@example.com");
   await relaunched.clear(relaunched.peek());
 
   const later = createPendingJoin();
@@ -62,7 +64,72 @@ test("a new link wins over an in-flight storage read and an earlier join respons
   await next.set(plan, newer);
   await restoring;
   await next.clear(first.peek());
-  assert.deepEqual(next.peek(), { planId: plan, token: newer });
+  assert.equal(next.peek()?.token, newer);
+});
+
+test("the email step expires after 15 minutes without extending the original seven-day invite", async (t) => {
+  const store = memoryStorage();
+  const day = 86_400_000;
+  const receivedAt = Date.now();
+  t.mock.timers.enable({ apis: ["Date"], now: receivedAt });
+  const first = createPendingJoin();
+  await first.restore(store);
+  await first.set(plan, token);
+  t.mock.timers.tick(day);
+  await first.start(first.peek()!, "sam@example.com");
+  t.mock.timers.tick(15 * 60_000 - 1);
+  const fresh = createPendingJoin();
+  await fresh.restore(store);
+  assert.equal(fresh.peek()?.signIn?.email, "sam@example.com");
+  t.mock.timers.tick(1);
+  const stale = createPendingJoin();
+  await stale.restore(store);
+  assert.deepEqual(stale.peek(), { planId: plan, token, receivedAt });
+  assert.doesNotMatch((await store.getItem("tableus.pending-join"))!, /sam@example/);
+
+  t.mock.timers.setTime(receivedAt + 7 * day - 1);
+  await stale.start(stale.peek()!, "sam@example.com");
+  t.mock.timers.tick(1);
+  assert.equal(stale.peek(), null);
+  const expired = createPendingJoin();
+  await expired.restore(store);
+  assert.equal(expired.peek(), null);
+  assert.equal(await store.getItem("tableus.pending-join"), null);
+});
+
+test("leaving Welcome forgets the address and keeps the link for a different account", async () => {
+  const store = memoryStorage();
+  const first = createPendingJoin();
+  await first.restore(store);
+  await first.set(plan, token);
+  const link = first.peek();
+  await first.start(link!, "sam@example.com");
+  await first.resetSignIn(first.peek()!);
+  const next = createPendingJoin();
+  await next.restore(store);
+  assert.deepEqual(next.peek(), link);
+});
+
+test("email expiry during a join does not discard its result", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const pending = createPendingJoin();
+  await pending.set(plan, token);
+  await pending.start(pending.peek()!, "sam@example.com");
+  const joining = pending.peek();
+  t.mock.timers.tick(15 * 60_000);
+  await pending.expire();
+  assert.equal(pending.peek()?.signIn, undefined);
+  assert.equal(pending.isCurrent(joining), true);
+  await pending.clear(joining);
+  assert.equal(pending.peek(), null);
+});
+
+test("undated invite records cannot reopen sign-in", async () => {
+  const store = memoryStorage();
+  await store.setItem("tableus.pending-join", JSON.stringify({ planId: plan, token, started: true, email: "old@example.com" }));
+  const restored = createPendingJoin();
+  await restored.restore(store);
+  assert.equal(restored.peek(), null);
 });
 
 test("a queued save cannot resurrect an invite after clearing", async () => {

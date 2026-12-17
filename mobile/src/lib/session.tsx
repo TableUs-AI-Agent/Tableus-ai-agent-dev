@@ -11,7 +11,7 @@ type Session = { status: "loading" } | { status: "signed-out" } | { status: "sig
 type SessionValue = {
   session: Session;
   signInDemo: (id: string) => Promise<void>;
-  signOut: () => Promise<void>;
+  signOut: (options?: { keepInvite: boolean }) => Promise<void>;
 };
 
 const SessionContext = createContext<SessionValue>({
@@ -49,8 +49,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession({ status: "signed-in", subject: id });
   }, [queryClient]);
 
-  const signOut = useCallback(async () => {
-    await pendingJoin.clear(pendingJoin.peek());
+  const signOut = useCallback(async (options?: { keepInvite: boolean }) => {
+    const invite = pendingJoin.peek();
+    if (invite && options?.keepInvite) await pendingJoin.resetSignIn(invite);
+    else await pendingJoin.clear(invite);
     await disableNotifications();
     if (isSupabaseConfigured) await supabase.auth.signOut({ scope: "local" });
     else await setDemoUser(null);

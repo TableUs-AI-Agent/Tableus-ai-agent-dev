@@ -9,7 +9,7 @@ import { Platform } from "react-native";
 import { iconFonts } from "@/components/icon";
 import { pendingJoin } from "@/lib/links";
 import { enableNotifications, notificationPlanId } from "@/lib/notifications";
-import { SessionProvider, useMe, useSession } from "@/lib/session";
+import { SessionProvider, useMe, usePendingJoin, useSession } from "@/lib/session";
 import { storage } from "@/lib/storage";
 import { usePalette } from "@/theme";
 
@@ -35,10 +35,16 @@ function Navigator() {
   const [fontsLoaded] = useFonts({ DarkerGrotesque_800ExtraBold, ...iconFonts });
   const { session } = useSession();
   const me = useMe();
+  const invite = usePendingJoin();
   const [linksReady, setLinksReady] = useState(false);
   useEffect(() => {
     pendingJoin.restore(storage).then(() => setLinksReady(true));
   }, []);
+  useEffect(() => {
+    if (!invite) return;
+    const timer = setTimeout(pendingJoin.expire, Math.max(0, pendingJoin.expiresAt(invite) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [invite]);
 
   const signedIn = session.status === "signed-in";
   // A failed profile read keeps the person inside so the screens can offer a retry.
@@ -77,7 +83,6 @@ function Navigator() {
           <Stack.Screen name="plan/[id]" options={{ title: "" }} />
           <Stack.Screen name="new-plan" options={{ presentation: "modal", title: "Start a plan" }} />
           <Stack.Screen name="wishes/[id]" options={{ presentation: "modal", title: "" }} />
-          <Stack.Screen name="account" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Screen name="join/[id]" options={{ title: "Join plan" }} />
       </Stack>

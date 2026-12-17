@@ -23,22 +23,27 @@ mobile rules on top of it. Tokens live in `src/theme.ts`, parts in
 - **Sign-in.** Three wishes with faces cropped from the hero, then one
   butter-starred match. Stagger once, 60 ms apart, then 220 ms from 0.97.
   Skip it under Reduce Motion. Dock Continue with email and the legal links.
-  Email and code share a push. Welcome asks only for a name under waving Pip.
-- **Invites.** Lead with Pip holding the invite, then go straight to email.
-  Keep the link through Mail and setup. Open the plan above Plans.
+  Email and the six-digit code share a push. Resends wait 30 seconds per
+  address. Welcome asks only for a name under waving Pip.
+- **Invites.** Keep Skip invite above Pip and Continue with email docked.
+  Resume sign-in for 15 minutes. Keep the invite through Mail and setup
+  for up to seven days. Open the plan above Plans.
 - **Native tabs.** Plans, Places, Crews, You, each with a symbol and label.
   The plan, crew and join screens push above the tabs. New plan and wishes
-  are modals. No custom motion between tabs.
+  are modals. Each tab owns a native header. Large titles collapse on iOS
+  and the plus stays in the Plans bar. No custom motion between tabs.
 - **Plans.** Most recently updated first. Lead an empty list with Pip on a
   sky band and Start a plan. Invite-only accounts get the link explanation.
   Keep Start a plan above history when every dinner is decided.
-- **Places.** Been and Want to try share one segmented control. Show the
-  dinner and return vote on Been. The bookmark sits outside the ranking
-  target on picks. Reuse the photo and credits in both lists.
+- **Places.** Been and Want to try share a flat segmented control. Been opens
+  the dinner and shares its return vote with the ticket. Only new picks get
+  a bookmark, separate from ranking. Saved places get Directions and a
+  bookmark to remove them. Reuse the photo and credits in both lists.
 - **Crews.** Overlapping faces, names, dinner count and last plan. Show the
-  full group on a push. Name everyone who will be notified before creation.
-- **You.** Avatar and name, three counts, then name and standing tastes,
-  AI suggestions, About and account actions.
+  full group and link to the last plan on a push. Name everyone who will
+  be notified before creation.
+- **You.** Avatar and saved name, three counts, then name and standing tastes,
+  AI suggestions, About and account actions. Pull to refresh the counts.
 - **The picture leads.** Plans still in play are poster cards: art band on
   top, the stage as a white `Pill tone="onArt"` chip on the art, then the title
   in the display face and one `Meta` icon row (place, people, time). Picks put

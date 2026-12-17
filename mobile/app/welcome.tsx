@@ -40,7 +40,7 @@ export default function Welcome() {
           <Footer>
             {error ? <ErrorText>{error}</ErrorText> : null}
             <Button label={invite ? "Join the plan" : "Continue"} busy={busy} disabled={!name.trim()} onPress={save} />
-            <Button label="Sign out" kind="quiet" disabled={busy} onPress={signOut} />
+            <Button label="Sign out" kind="quiet" disabled={busy} onPress={() => signOut({ keepInvite: true })} />
           </Footer>
         }
       >

@@ -10,6 +10,7 @@ const light = {
   surface: "#FFFFFF",
   /** Secondary fills: quiet buttons, pressed rows, empty photo wells. */
   fill: "#E4ECE0",
+  segment: "#FFFFFF",
   text: "#17301F",
   secondary: "#4C6652",
   tertiary: "#8BA090",
@@ -40,6 +41,7 @@ const dark: typeof light = {
   background: "#0D1A11",
   surface: "#16271C",
   fill: "#203528",
+  segment: "#405947",
   text: "#EAF1E6",
   secondary: "#9DB3A2",
   tertiary: "#6E8574",

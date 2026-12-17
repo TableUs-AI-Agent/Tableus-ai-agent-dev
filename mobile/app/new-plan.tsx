@@ -2,9 +2,8 @@ import type { Crew, ResolvedLocation } from "@tableus/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useHeaderHeight } from "expo-router/react-navigation";
 import { useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Text, View } from "react-native";
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Text, useWindowDimensions, View } from "react-native";
 
 import { QueryError } from "@/components/tab-list";
 import { Body, Button, CancelButton, Card, Centered, ErrorText, Field, Footer, Footnote, Icon, Screen, useLargeText } from "@/components/ui";
@@ -45,7 +44,8 @@ function PlanForm({ members }: { members?: Crew["members"] }) {
   const keys = useKeys();
   const palette = usePalette();
   const router = useRouter();
-  const header = useHeaderHeight();
+  const { height } = useWindowDimensions();
+  const [sheetHeight, setSheetHeight] = useState(height);
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [query, setQuery] = useState("");
@@ -53,6 +53,11 @@ function PlanForm({ members }: { members?: Crew["members"] }) {
   const large = useLargeText();
 
   const find = useMutation({ mutationFn: () => api.resolveLocation(query.trim()), onSuccess: setLocation });
+  function findPlace() {
+    if (find.isPending || query.trim().length < 2) return;
+    Keyboard.dismiss();
+    find.mutate();
+  }
   const create = useMutation({
     mutationFn: (place: ResolvedLocation) => api.createPlan({
       title: title.trim() || "Dinner",
@@ -73,7 +78,13 @@ function PlanForm({ members }: { members?: Crew["members"] }) {
   const error = find.error ?? create.error;
 
   return (
-    <KeyboardAvoidingView behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={header} style={{ flex: 1 }}>
+    <KeyboardAvoidingView
+      behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined}
+      // The top of an iOS sheet includes the gap above the modal as well as its header.
+      keyboardVerticalOffset={Math.max(0, height - sheetHeight)}
+      onLayout={({ nativeEvent }) => setSheetHeight(nativeEvent.layout.height)}
+      style={{ flex: 1 }}
+    >
       <Screen
         footer={
           <Footer>
@@ -81,7 +92,7 @@ function PlanForm({ members }: { members?: Crew["members"] }) {
             {location ? (
               <Button label="Start plan" icon="arrow.right" busy={create.isPending} onPress={() => create.mutate(location)} />
             ) : (
-              <Button label="Find this place" icon="magnifyingglass" busy={find.isPending} disabled={query.trim().length < 2} onPress={() => find.mutate()} />
+              <Button label="Find this place" icon="magnifyingglass" busy={find.isPending} disabled={query.trim().length < 2} onPress={findPlace} />
             )}
           </Footer>
         }
@@ -120,7 +131,7 @@ function PlanForm({ members }: { members?: Crew["members"] }) {
             value={query}
             onChangeText={setQuery}
             returnKeyType="search"
-            onSubmitEditing={() => query.trim().length >= 2 && find.mutate()}
+            onSubmitEditing={findPlace}
           />
         )}
         <Footnote>Picks come from real restaurants near this area.</Footnote>
