@@ -15,6 +15,7 @@ export default function Crews() {
 
   return (
     <TabList
+      title="Crews"
       query={query}
       empty={<EmptyList spot="invite">Everyone you plan with shows up here, so next time it&apos;s one tap.</EmptyList>}
       data={crews}

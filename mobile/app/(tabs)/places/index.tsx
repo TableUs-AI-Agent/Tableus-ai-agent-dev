@@ -25,6 +25,7 @@ export default function Places() {
     : places.data?.saved ?? [];
   return (
     <TabList<BeenPlace | SavedPlace>
+      title="Places"
       query={places}
       header={
         <View accessibilityRole="tablist" style={{ flexDirection: "row", paddingHorizontal: 2, paddingVertical: 8 }}>

@@ -4,7 +4,7 @@ import { useIsFocused } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Linking, RefreshControl, ScrollView, Text, View } from "react-native";
 
-import { QueryError, useTabScroll } from "@/components/tab-list";
+import { QueryError, PageTitle, StatusScrim, useTabScroll } from "@/components/tab-list";
 import { TasteField } from "@/components/taste-field";
 import { Avatar, Button, Card, ErrorText, Field, ListRow, ListSection, useLargeText } from "@/components/ui";
 import { askAiConsent } from "@/lib/ai-consent";
@@ -34,6 +34,7 @@ export default function You() {
   }
 
   return (
+    <View style={{ flex: 1, backgroundColor: palette.background }}>
     <ScrollView
       {...scroll}
       automaticallyAdjustKeyboardInsets
@@ -41,6 +42,7 @@ export default function You() {
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.accent} />}
     >
+      <PageTitle>You</PageTitle>
       {me.isError ? <QueryError error={me.error} retry={() => me.refetch()} /> : null}
       {me.isPending ? <ActivityIndicator color={palette.text} /> : null}
       {me.data ? (
@@ -55,6 +57,8 @@ export default function You() {
       ) : null}
       {session.status === "signed-in" ? <AccountActions subject={session.subject} /> : null}
     </ScrollView>
+    <StatusScrim />
+    </View>
   );
 }
 

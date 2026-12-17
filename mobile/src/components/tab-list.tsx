@@ -1,56 +1,50 @@
 import { Stack, useScrollToTop } from "expo-router";
-import { useHeaderHeight } from "expo-router/react-navigation";
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { ActivityIndicator, FlatList, Platform, RefreshControl, View, type FlatListProps, type ScrollView } from "react-native";
+import { useRef, useState, type ReactElement, type ReactNode } from "react";
+import { ActivityIndicator, FlatList, RefreshControl, View, type FlatListProps, type ScrollView } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { errorMessage } from "@/lib/api";
-import { fonts, space, usePalette } from "@/theme";
+import { space, usePalette } from "@/theme";
 
 import { SpotTile, type Spot } from "./art";
 import { useTabBarPadding } from "./tab-bar";
-import { Body, Button, Card, ErrorText } from "./ui";
+import { Body, Button, Card, ErrorText, Title } from "./ui";
 
-/** Native bars own the status area and keep their actions as the title collapses. */
+/** Each tab draws its own compact title in the page, so there's no empty bar above it. */
 export function TabStack({ title }: { title: string }) {
   const palette = usePalette();
-  // On iOS 26 an opaque navigation bar can hide the native large title.
-  // Let the scroll edge provide the backdrop on that system.
-  const nativeEdge = Platform.OS === "ios" && parseInt(Platform.Version, 10) >= 26;
-  const background = nativeEdge ? undefined : { backgroundColor: palette.background };
   return (
     <Stack screenOptions={{
       title,
-      headerLargeTitleEnabled: Platform.OS === "ios",
-      headerLargeTitleStyle: { fontFamily: fonts.display, fontSize: 44, color: palette.text },
-      headerLargeStyle: background,
-      headerLargeTitleShadowVisible: false,
-      headerTintColor: palette.text,
-      headerStyle: background,
-      scrollEdgeEffects: { top: "hard" },
+      headerShown: false,
       contentStyle: { backgroundColor: palette.background },
     }} />
   );
 }
 
-/** With automatic iOS insets, offset zero leaves the first row under the header.
- * Remember the expanded title height even when the user has scrolled it away. */
+/** The page title, scrolling with the content. */
+export function PageTitle({ children }: { children: string }) {
+  return <Title size={40}>{children}</Title>;
+}
+
+/** Keeps scrolled content from showing behind the status bar. */
+export function StatusScrim() {
+  const palette = usePalette();
+  const { top } = useSafeAreaInsets();
+  return <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: top, backgroundColor: palette.background }} />;
+}
+
 export function useTabScroll<T extends FlatList | ScrollView>(gap?: number) {
   const ref = useRef<T>(null);
-  const height = useHeaderHeight();
-  const expanded = useRef(height);
-  useEffect(() => {
-    expanded.current = Math.max(expanded.current, height);
-  }, [height]);
-
+  const { top } = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const target = useRef({
     scrollToTop() {
-      const offset = Platform.OS === "ios" ? -expanded.current : 0;
       const view = ref.current;
       if (!view) return;
-      if ("scrollToOffset" in view) view.scrollToOffset({ offset, animated: !reduced });
-      else view.scrollTo({ y: offset, animated: !reduced });
+      if ("scrollToOffset" in view) view.scrollToOffset({ offset: 0, animated: !reduced });
+      else view.scrollTo({ y: 0, animated: !reduced });
     },
   });
   useScrollToTop(target);
@@ -58,9 +52,8 @@ export function useTabScroll<T extends FlatList | ScrollView>(gap?: number) {
   const paddingBottom = useTabBarPadding();
   return {
     ref,
-    contentInsetAdjustmentBehavior: "automatic" as const,
-    scrollToOverflowEnabled: Platform.OS === "ios",
-    contentContainerStyle: { gap, padding: space.md, paddingBottom },
+    contentInsetAdjustmentBehavior: "never" as const,
+    contentContainerStyle: { gap, padding: space.md, paddingTop: top + space.md, paddingBottom },
   };
 }
 
@@ -83,6 +76,7 @@ export function EmptyList({ spot, children }: { spot: Spot; children: ReactNode 
 }
 
 type TabListProps<T> = Pick<FlatListProps<T>, "data" | "keyExtractor" | "renderItem"> & {
+  title: string;
   header?: ReactElement | null;
   empty: ReactElement;
   loading?: ReactElement;
@@ -90,7 +84,7 @@ type TabListProps<T> = Pick<FlatListProps<T>, "data" | "keyExtractor" | "renderI
 };
 
 /** Leave existing rows in place if a refresh fails. */
-export function TabList<T>({ header, query, empty, loading, ...list }: TabListProps<T>) {
+export function TabList<T>({ title, header, query, empty, loading, ...list }: TabListProps<T>) {
   const palette = usePalette();
   const scroll = useTabScroll<FlatList<T>>();
   const [refreshing, setRefreshing] = useState(false);
@@ -103,20 +97,24 @@ export function TabList<T>({ header, query, empty, loading, ...list }: TabListPr
     }
   }
   return (
+    <View style={{ flex: 1, backgroundColor: palette.background }}>
     <FlatList
       {...list}
       {...scroll}
       style={{ flex: 1, backgroundColor: palette.background }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.accent} />}
-      ListHeaderComponent={header || query.error ? (
+      ListHeaderComponent={
         <View style={{ gap: space.md, marginBottom: space.md }}>
+          <PageTitle>{title}</PageTitle>
           {header}
           {query.error ? <QueryError error={query.error} retry={() => query.refetch()} /> : null}
         </View>
-      ) : null}
+      }
       ItemSeparatorComponent={Separator}
       ListEmptyComponent={query.isPending ? loading ?? <ActivityIndicator color={palette.text} /> : query.error ? null : empty}
     />
+    <StatusScrim />
+    </View>
   );
 }
 

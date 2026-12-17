@@ -42,8 +42,8 @@ export default function Plans() {
   const historyOnly = !active.length && decided.length > 0;
   return (
     <>
-      <Stack.Screen options={{ headerShown: true }} />
       <TabList
+        title="Plans"
         query={plans}
         header={me.isError ? <QueryError error={me.error} retry={() => me.refetch()} /> : historyOnly && me.data ? (
           <Card style={{ flexDirection: large ? "column" : "row", alignItems: large ? "stretch" : "center" }}>
