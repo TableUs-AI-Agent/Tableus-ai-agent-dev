@@ -1,0 +1,127 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFocused } from "expo-router";
+import { useState } from "react";
+import { ActivityIndicator, Alert, Linking, Text, View } from "react-native";
+
+import { QueryError, TabHeader } from "@/components/tab-list";
+import { TasteField } from "@/components/taste-field";
+import { Avatar, Button, Card, ErrorText, Field, ListRow, ListSection, Screen, useLargeText } from "@/components/ui";
+import { askAiConsent } from "@/lib/ai-consent";
+import { api, errorMessage } from "@/lib/api";
+import { useKeys, useMe, useSession } from "@/lib/session";
+import { space, textScale, tiles, usePalette } from "@/theme";
+
+const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://table-us.com";
+
+export default function You() {
+  const me = useMe();
+  const palette = usePalette();
+  const { signOut } = useSession();
+  return (
+    <Screen keyboardInsets>
+      <TabHeader title="You" />
+      {me.isError ? <QueryError error={me.error} retry={() => me.refetch()} /> : null}
+      {me.isPending ? <ActivityIndicator color={palette.text} /> : me.data ? <Account /> : (
+        <Button label="Sign out" kind="quiet" onPress={signOut} />
+      )}
+    </Screen>
+  );
+}
+
+function Stats() {
+  const palette = usePalette();
+  const large = useLargeText();
+  const keys = useKeys();
+  const stats = useQuery({ queryKey: keys.stats, queryFn: api.myStats, subscribed: useIsFocused() });
+  if (stats.isPending) return <ActivityIndicator color={palette.text} />;
+  if (stats.isError) return <QueryError error={stats.error} retry={() => stats.refetch()} />;
+  const tiles = [
+    { label: "Dinners decided", count: stats.data.dinners_decided },
+    { label: "Places tried", count: stats.data.places_tried },
+    { label: "Crews", count: stats.data.crews },
+  ];
+  return (
+    <View style={{ flexDirection: large ? "column" : "row", gap: space.sm }}>
+      {tiles.map(({ label, count }) => (
+        <Card key={label} style={{ flex: large ? undefined : 1, paddingHorizontal: space.sm, alignItems: "center", gap: space.xs }}>
+          <Text maxFontSizeMultiplier={textScale.display} style={{ color: palette.text, fontSize: 24, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{count.toLocaleString()}</Text>
+          <Text style={{ textAlign: "center", color: palette.secondary, fontSize: 14 }}>{label}</Text>
+        </Card>
+      ))}
+    </View>
+  );
+}
+
+function Account() {
+  const palette = usePalette();
+  const me = useMe();
+  const { signOut } = useSession();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(me.data?.display_name ?? "");
+  const [taste, setTaste] = useState(me.data?.taste_profile ?? "");
+
+  const save = useMutation({
+    mutationFn: () => api.saveMe({ display_name: name.trim(), taste_profile: taste }),
+    onSuccess: (saved) => queryClient.setQueryData(["me", saved.id], saved),
+  });
+  const consent = useMutation({
+    mutationFn: async () => api.saveMe({ display_name: me.data?.display_name ?? name.trim(), ai_consent: await askAiConsent() }),
+    onSuccess: (saved) => queryClient.setQueryData(["me", saved.id], saved),
+  });
+  const consentLabel = me.data?.ai_consent ? "Allowed" : me.data?.ai_consent === false ? "Off" : "Not set";
+  const remove = useMutation({ mutationFn: () => api.deleteAccount(me.data?.id ?? ""), onSuccess: signOut });
+  const dirty = name.trim() !== (me.data?.display_name ?? "") || taste !== (me.data?.taste_profile ?? "");
+
+  function confirmDelete() {
+    Alert.alert(
+      "Delete your account?",
+      "This removes your profile, wishes and votes. Plans you started with others move to the next person who joined.",
+      [{ text: "Cancel", style: "cancel" }, { text: "Delete account", style: "destructive", onPress: () => remove.mutate() }],
+    );
+  }
+
+  return (
+    <>
+      <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.sm }}>
+        <Avatar name={name || "?"} size={84} />
+        <Text maxFontSizeMultiplier={textScale.display} style={{ fontSize: 24, fontWeight: "700", color: palette.text, textAlign: "center" }}>{name || "Your profile"}</Text>
+      </View>
+
+      <Stats />
+
+      <Card>
+        <Field label="Your name" icon="person" value={name} maxLength={100} onChangeText={setName} />
+        <TasteField value={taste} onChange={setTaste} />
+        {save.isError ? <ErrorText>{errorMessage(save.error)}</ErrorText> : null}
+        <Button
+          label={save.isSuccess && !dirty ? "Saved" : "Save changes"}
+          icon={save.isSuccess && !dirty ? "checkmark" : undefined}
+          kind={dirty ? "primary" : "secondary"}
+          busy={save.isPending}
+          disabled={!name.trim() || !dirty || consent.isPending}
+          onPress={() => save.mutate()}
+        />
+      </Card>
+
+      <ListSection footer="When allowed, your wishes and saved tastes go to Google Gemini to suggest restaurants. Your name and email never do.">
+        <ListRow icon="sparkles" tint={tiles.radicchio} title="AI suggestions" value={consentLabel} busy={consent.isPending || save.isPending} onPress={() => consent.mutate()} />
+      </ListSection>
+      {consent.isError ? <ErrorText>{errorMessage(consent.error)}</ErrorText> : null}
+
+      <ListSection title="About">
+        <ListRow icon="hand.raised.fill" tint={tiles.sky} title="Privacy" accessory="external" onPress={() => Linking.openURL(`${WEB}/privacy`)} />
+        <ListRow icon="doc.text.fill" tint={tiles.slate} title="Terms" accessory="external" onPress={() => Linking.openURL(`${WEB}/terms`)} />
+        <ListRow icon="questionmark.circle.fill" tint={tiles.bottle} title="Help and support" accessory="external" onPress={() => Linking.openURL(`${WEB}/support`)} />
+      </ListSection>
+
+      <ListSection>
+        <ListRow icon="rectangle.portrait.and.arrow.right" tint={tiles.bottle} title="Sign out" accessory="none" onPress={signOut} />
+      </ListSection>
+
+      <ListSection footer="Takes effect right away and signs you out.">
+        <ListRow icon="trash.fill" tint={tiles.radicchio} title="Delete account" destructive accessory="none" busy={remove.isPending} onPress={confirmDelete} />
+      </ListSection>
+      {remove.isError ? <ErrorText>{errorMessage(remove.error)}</ErrorText> : null}
+    </>
+  );
+}

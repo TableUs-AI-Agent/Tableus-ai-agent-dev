@@ -32,13 +32,14 @@ export function useLargeText() {
  * Root scroller for every screen: content can scroll under the large title.
  * At large text sizes the footer scrolls with the content instead of covering it.
  */
-export function Screen({ children, footer, padded = true }: { children: ReactNode; footer?: ReactNode; padded?: boolean }) {
+export function Screen({ children, footer, padded = true, keyboardInsets = false }: { children: ReactNode; footer?: ReactNode; padded?: boolean; keyboardInsets?: boolean }) {
   const palette = usePalette();
   const large = useLargeText();
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustKeyboardInsets={keyboardInsets}
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: padded ? space.md : 0, paddingBottom: space.xxl * 2, gap: space.lg }}
@@ -161,7 +162,7 @@ export function Button({ label, onPress, busy, disabled, kind = "primary", icon,
       disabled={disabled || busy}
       accessibilityLabel={label}
       style={{
-        minHeight: large ? 54 : 40,
+        minHeight: large ? 54 : 44,
         borderRadius: radius.pill,
         borderCurve: "continuous",
         alignItems: "center",
@@ -171,6 +172,7 @@ export function Button({ label, onPress, busy, disabled, kind = "primary", icon,
         paddingHorizontal: large ? space.lg : space.md,
         backgroundColor: fill,
         alignSelf: large ? "stretch" : "flex-start",
+        paddingVertical: space.sm,
       }}
     >
       {busy ? <ActivityIndicator color={ink} /> : icon ? <Icon name={icon} fallback="" size={large ? 18 : 15} color={ink} weight="semibold" /> : null}
@@ -347,6 +349,7 @@ export function ListRow({ icon, tint, title, detail, value, onPress, destructive
   busy?: boolean;
 }) {
   const palette = usePalette();
+  const large = useLargeText();
   const content = (pressed: boolean) => (
     <View style={{
       flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 52,
@@ -355,9 +358,10 @@ export function ListRow({ icon, tint, title, detail, value, onPress, destructive
       <IconTile name={icon} color={tint} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: 17, color: destructive ? palette.danger : palette.text }}>{title}</Text>
+        {value && large ? <Text style={{ fontSize: 16, color: palette.secondary }}>{value}</Text> : null}
         {detail ? <Text numberOfLines={2} style={{ fontSize: 14, color: palette.secondary }}>{detail}</Text> : null}
       </View>
-      {value ? <Text style={{ fontSize: 16, color: palette.secondary }}>{value}</Text> : null}
+      {value && !large ? <Text style={{ fontSize: 16, color: palette.secondary }}>{value}</Text> : null}
       {busy ? <ActivityIndicator color={palette.secondary} /> : null}
       {!busy && accessory === "chevron" ? <Icon name="chevron.right" fallback="›" size={13} color={palette.tertiary} weight="semibold" /> : null}
       {!busy && accessory === "external" ? <Icon name="arrow.up.right" fallback="↗" size={13} color={palette.tertiary} weight="semibold" /> : null}
@@ -366,7 +370,7 @@ export function ListRow({ icon, tint, title, detail, value, onPress, destructive
   if (!onPress) return content(false);
   // List rows highlight instead of scaling, like native table cells.
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} disabled={busy}>
+    <Pressable accessibilityRole="button" accessibilityLabel={value ? `${title}, ${value}` : title} onPress={onPress} disabled={busy}>
       {({ pressed }) => content(pressed)}
     </Pressable>
   );
@@ -393,7 +397,7 @@ export function Pill({ icon, label, tone = "neutral", iconColor }: {
   }[tone];
   return (
     <View style={{
-      flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start", backgroundColor: colors.fill,
+      flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start", maxWidth: "100%", backgroundColor: colors.fill,
       borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4,
       boxShadow: tone === "onArt" ? "0 1px 6px rgba(23, 48, 31, 0.18)" : undefined,
     }}>

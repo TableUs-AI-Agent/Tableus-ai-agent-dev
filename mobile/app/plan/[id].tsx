@@ -5,7 +5,7 @@ import { Image } from "expo-image";
 import type { SFSymbol } from "expo-symbols";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActionSheetIOS, ActivityIndicator, Alert, Platform, RefreshControl, ScrollView, Share, Text, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, Alert, Platform, RefreshControl, ScrollView, Share, Text, useWindowDimensions, View } from "react-native";
 
 import { openInMaps, PickCard } from "@/components/pick-card";
 import { Pip } from "@/components/pip";
@@ -33,7 +33,13 @@ function usePlan(id: string) {
     const timer = setInterval(async () => {
       try {
         const { updated_at } = await api.planRevision(id);
-        if (seen.current && updated_at !== seen.current) queryClient.invalidateQueries({ queryKey: keys.plan(id) });
+        if (seen.current && updated_at !== seen.current) {
+          queryClient.invalidateQueries({ queryKey: keys.plan(id) });
+          queryClient.invalidateQueries({ queryKey: keys.plans });
+          queryClient.invalidateQueries({ queryKey: keys.crews });
+          queryClient.invalidateQueries({ queryKey: keys.places });
+          queryClient.invalidateQueries({ queryKey: keys.stats });
+        }
       } catch {
         // Try again on the next tick.
       }
@@ -214,20 +220,22 @@ const STEPS: { status: Plan["status"] | "picks"; label: string; icon: SFSymbol }
 /** Where the plan is, like an order tracker: done steps filled, the current one in radicchio. */
 function Progress({ status }: { status: Plan["status"] }) {
   const palette = usePalette();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = useLargeText() || width / fontScale < 340;
   const current = STEPS.findIndex((step) => step.status === status);
   return (
     <View
       accessibilityLabel={`Step ${current + 1} of ${STEPS.length}: ${STEPS[current].label}`}
-      style={{ flexDirection: "row", alignItems: "center" }}
+      style={{ flexDirection: stacked ? "column" : "row", alignItems: stacked ? "flex-start" : "center", gap: stacked ? space.xs : 0 }}
     >
       {STEPS.map((step, index) => {
         const done = index < current || status === "finalized";
         const active = index === current;
         const fill = active && status !== "finalized" ? palette.accent : done ? palette.success : palette.fill;
-        const ink = active || done ? "#FFFFFF" : palette.tertiary;
+        const ink = active && !done ? palette.onAccent : done ? "#FFFFFF" : palette.secondary;
         return (
-          <View key={step.label} style={{ flexDirection: "row", alignItems: "center", flex: index ? 1 : 0 }}>
-            {index ? <View style={{ flex: 1, height: 2, marginHorizontal: 6, borderRadius: 1, backgroundColor: index <= current ? palette.success : palette.fill }} /> : null}
+          <View key={step.label} style={{ flexDirection: "row", alignItems: "center", flex: index && !stacked ? 1 : 0 }}>
+            {index && !stacked ? <View style={{ flex: 1, height: 2, marginHorizontal: 6, borderRadius: 1, backgroundColor: index <= current ? palette.success : palette.fill }} /> : null}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: fill, borderRadius: radius.pill, paddingLeft: 6, paddingRight: 10, paddingVertical: 5 }}>
               <Icon name={done && !active ? "checkmark" : step.icon} fallback="" size={12} color={ink} weight="bold" />
               <Text maxFontSizeMultiplier={textScale.label} style={{ fontSize: 13, fontWeight: "700", color: ink }}>{step.label}</Text>
@@ -243,7 +251,13 @@ function useUpdate(id: string) {
   const keys = useKeys();
   const queryClient = useQueryClient();
   return (next: Plan) => {
+    const previous = queryClient.getQueryData<Plan>(keys.plan(id));
     queryClient.setQueryData(keys.plan(id), next);
+    queryClient.invalidateQueries({ queryKey: keys.crews });
+    if (!previous || next.status !== previous.status || next.participants.length !== previous.participants.length) {
+      queryClient.invalidateQueries({ queryKey: keys.places });
+      queryClient.invalidateQueries({ queryKey: keys.stats });
+    }
     queryClient.invalidateQueries({ queryKey: keys.plans });
   };
 }
@@ -295,6 +309,9 @@ function PlanMenu({ plan }: { plan: Plan }) {
   const update = useUpdate(plan.id);
   const gone = () => {
     queryClient.removeQueries({ queryKey: keys.plan(plan.id) });
+    queryClient.invalidateQueries({ queryKey: keys.crews });
+    queryClient.invalidateQueries({ queryKey: keys.places });
+    queryClient.invalidateQueries({ queryKey: keys.stats });
     queryClient.invalidateQueries({ queryKey: keys.plans });
     router.back();
   };
@@ -374,7 +391,7 @@ function PlanMenu({ plan }: { plan: Plan }) {
 
 function People({ plan }: { plan: Plan }) {
   const palette = usePalette();
-  const large = useLargeText();
+  const rows = useLargeText() || plan.participants.some((person) => person.display_name.length > 10);
   const voting = plan.status === "voting";
   const done = (person: Plan["participants"][number]) => (voting ? person.has_voted : hasWishes(person.constraints));
   const count = plan.participants.filter(done).length;
@@ -391,9 +408,9 @@ function People({ plan }: { plan: Plan }) {
         {plan.participants.map((person) => {
           const finished = plan.status !== "finalized" && done(person);
           return (
-            <View key={person.profile_id} style={{ alignItems: "center", gap: 6, width: large ? 96 : 64 }}>
+            <View key={person.profile_id} style={{ flexDirection: rows ? "row" : "column", alignItems: "center", gap: rows ? space.md : 6, width: rows ? "100%" : 64 }}>
               <Avatar name={person.display_name} size={48} badge={finished ? "done" : person.is_organizer ? "organizer" : undefined} />
-              <Text numberOfLines={1} maxFontSizeMultiplier={textScale.label} style={{ fontSize: 13, fontWeight: "600", color: palette.text }}>{person.display_name}</Text>
+              <Text maxFontSizeMultiplier={textScale.label} style={{ flexShrink: 1, textAlign: rows ? "left" : "center", fontSize: rows ? 16 : 13, fontWeight: "600", color: palette.text }}>{person.display_name}</Text>
             </View>
           );
         })}

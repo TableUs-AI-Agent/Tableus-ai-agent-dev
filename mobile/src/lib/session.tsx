@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { api, isNotFound, loadDemoUser, setDemoUser } from "./api";
+import { pendingJoin } from "./links";
 import { disableNotifications } from "./notifications";
 import { isSupabaseConfigured, supabase } from "./supabase";
 
@@ -49,6 +50,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const signOut = useCallback(async () => {
+    await pendingJoin.clear(pendingJoin.peek());
     await disableNotifications();
     if (isSupabaseConfigured) await supabase.auth.signOut({ scope: "local" });
     else await setDemoUser(null);
@@ -60,6 +62,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 }
 
 export const useSession = () => useContext(SessionContext);
+
+export function usePendingJoin() {
+  return useSyncExternalStore(pendingJoin.subscribe, pendingJoin.peek, pendingJoin.peek);
+}
 
 /** The signed-in person's profile; null means they still need to set one up. */
 export function useMe() {
@@ -87,6 +93,9 @@ export function useKeys() {
   const subject = session.status === "signed-in" ? session.subject : "signed-out";
   return useMemo(() => ({
     plans: ["plans", subject] as const,
+    places: ["places", subject] as const,
+    crews: ["crews", subject] as const,
+    stats: ["stats", subject] as const,
     plan: (id: string) => ["plan", subject, id] as const,
   }), [subject]);
 }

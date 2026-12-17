@@ -20,6 +20,25 @@ mobile rules on top of it. Tokens live in `src/theme.ts`, parts in
   Airbnb's 2025 app uses 3D objects. The sign-in hero is
   `assets/art/hero-table.webp`; new art comes from `scripts/art.sh` in the same
   plush style.
+- **Sign-in.** Three wishes with faces cropped from the hero, then one
+  butter-starred match. Stagger once, 60 ms apart, then 220 ms from 0.97.
+  Skip it under Reduce Motion. Dock Continue with email and the legal links.
+  Email and code share a push. Welcome asks only for a name under waving Pip.
+- **Invites.** Lead with Pip holding the invite, then go straight to email.
+  Keep the link through Mail and setup. Open the plan above Plans.
+- **Native tabs.** Plans, Places, Crews, You, each with a symbol and label.
+  The plan, crew and join screens push above the tabs. New plan and wishes
+  are modals. No custom motion between tabs.
+- **Plans.** Most recently updated first. Lead an empty list with Pip on a
+  sky band and Start a plan. Invite-only accounts get the link explanation.
+  Keep Start a plan above history when every dinner is decided.
+- **Places.** Been and Want to try share one segmented control. Show the
+  dinner and return vote on Been. The bookmark sits outside the ranking
+  target on picks. Reuse the photo and credits in both lists.
+- **Crews.** Overlapping faces, names, dinner count and last plan. Show the
+  full group on a push. Name everyone who will be notified before creation.
+- **You.** Avatar and name, three counts, then name and standing tastes,
+  AI suggestions, About and account actions.
 - **The picture leads.** Plans still in play are poster cards: art band on
   top, the stage as a white `Pill tone="onArt"` chip on the art, then the title
   in the display face and one `Meta` icon row (place, people, time). Picks put
@@ -35,8 +54,8 @@ mobile rules on top of it. Tokens live in `src/theme.ts`, parts in
   indicator on forms (sign-in, welcome, new plan, wishes) and on the plan screen. Modals have Cancel
   top left. Rare organizer actions (new link, delete) live in the plan's
   options menu.
-- **Photos** always show the Google Maps logo and the photo's authors, on the
-  pick cards and on the 3D table's cards.
+- **Photos** always show the Google Maps logo and the photo's authors, on
+  picks, Places and the 3D table's cards.
 - **Large text.** Body text follows the system size all the way up. The
   display face, controls, chips and text in fixed-size badges stop at the caps
   in `textScale`. Past `LARGE_TEXT` (`useLargeText`), footers scroll with the

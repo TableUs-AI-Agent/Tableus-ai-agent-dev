@@ -1,22 +1,51 @@
-import type { ResolvedLocation } from "@tableus/api-client";
+import type { Crew, ResolvedLocation } from "@tableus/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useState } from "react";
-import { KeyboardAvoidingView, Text, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Text, View } from "react-native";
 
-import { Body, Button, CancelButton, Card, ErrorText, Field, Footer, Footnote, Icon, Screen, useLargeText } from "@/components/ui";
+import { QueryError } from "@/components/tab-list";
+import { Body, Button, CancelButton, Card, Centered, ErrorText, Field, Footer, Footnote, Icon, Screen, useLargeText } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { useKeys } from "@/lib/session";
+import { crewKey, useCrews } from "@/lib/crews";
+import { crewNames } from "@/lib/format";
+import { useKeys, useMe } from "@/lib/session";
 import { space, usePalette } from "@/theme";
 
 const ART = require("../assets/art/spot-distance.webp");
 const GOOGLE_MAPS = require("../assets/google-maps-attribution.svg");
 
 export default function NewPlan() {
+  const router = useRouter();
+  const { crew } = useLocalSearchParams<{ crew?: string }>();
+  const me = useMe();
+  const { query, crews } = useCrews(!!crew);
+  const members = crew ? crews?.find((item) => crewKey(item) === crew)?.members : undefined;
+
+  function content() {
+    if (me.isError) return <Screen><QueryError error={me.error} retry={() => me.refetch()} /></Screen>;
+    if (!me.data?.can_create_plans) return <Screen><Body muted>Open an invite link from a friend to join a plan.</Body></Screen>;
+    if (crew && query.isPending) return <Centered><ActivityIndicator /></Centered>;
+    if (crew && query.isError) return <Screen><QueryError error={query.error} retry={() => query.refetch()} /></Screen>;
+    if (crew && !members) return <Screen><Body muted>This crew is no longer available.</Body></Screen>;
+    return <PlanForm members={members} />;
+  }
+
+  return (
+    <>
+      <Stack.Screen options={{ headerLeft: () => <CancelButton onPress={() => router.back()} /> }} />
+      {content()}
+    </>
+  );
+}
+
+function PlanForm({ members }: { members?: Crew["members"] }) {
   const keys = useKeys();
   const palette = usePalette();
   const router = useRouter();
+  const header = useHeaderHeight();
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [query, setQuery] = useState("");
@@ -29,9 +58,12 @@ export default function NewPlan() {
       title: title.trim() || "Dinner",
       location_label: place.label,
       location_place_id: place.place_id,
+      invite_profile_ids: members?.map((person) => person.profile_id),
     }),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: keys.plans });
+      queryClient.invalidateQueries({ queryKey: keys.crews });
+      queryClient.invalidateQueries({ queryKey: keys.stats });
       queryClient.setQueryData(keys.plan(created.plan.id), created.plan);
       // The sheet closes and the new plan opens on top of the list.
       router.dismiss();
@@ -41,8 +73,7 @@ export default function NewPlan() {
   const error = find.error ?? create.error;
 
   return (
-    <KeyboardAvoidingView behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-      <Stack.Screen options={{ headerLeft: () => <CancelButton onPress={() => router.back()} /> }} />
+    <KeyboardAvoidingView behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={header} style={{ flex: 1 }}>
       <Screen
         footer={
           <Footer>
@@ -62,16 +93,18 @@ export default function NewPlan() {
               <Image source={ART} style={{ width: 46, height: 46 }} contentFit="contain" accessible={false} />
             </View>
           )}
-          <Body muted style={{ flex: 1 }}>Name the occasion and the area. You’ll share the link next.</Body>
+          <Body muted style={{ flex: 1 }}>{members
+            ? `${crewNames(members.map((person) => person.display_name))} will be added and notified.`
+            : "Name the occasion and the area. You’ll share the link next."}</Body>
         </View>
         <Field label="What’s the occasion?" icon="fork.knife" placeholder="Friday dinner" maxLength={120} onChangeText={setTitle} />
         {location ? (
           <View style={{ gap: space.sm }}>
             <Text style={{ fontSize: 15, fontWeight: "600", color: palette.text }}>Where should we look?</Text>
             <Card>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm + space.xs }}>
+              <View style={{ flexDirection: large ? "column" : "row", alignItems: large ? "flex-start" : "center", gap: space.sm + space.xs }}>
                 <Icon name="checkmark.circle.fill" fallback="✓" size={22} color={palette.success} />
-                <Text style={{ flex: 1, fontSize: 17, fontWeight: "600", color: palette.text }}>{location.label}</Text>
+                <Text style={{ flex: large ? undefined : 1, fontSize: 17, fontWeight: "600", color: palette.text }}>{location.label}</Text>
                 <Button kind="quiet" size="small" label="Change" onPress={() => setLocation(null)} />
               </View>
               {location.data_provider === "google_maps" ? (
@@ -84,6 +117,7 @@ export default function NewPlan() {
             label="Where should we look?"
             icon="mappin.and.ellipse"
             placeholder="Neighborhood, city or ZIP code"
+            value={query}
             onChangeText={setQuery}
             returnKeyType="search"
             onSubmitEditing={() => query.trim().length >= 2 && find.mutate()}

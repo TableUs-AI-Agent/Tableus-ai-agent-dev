@@ -32,6 +32,8 @@ const light = {
   dangerFill: "#F8E4EC",
   /** The 3D table's sky, used behind Pip art so it sits in the same world. */
   sky: "#B4E9FD",
+  /** The daylight sky baked into hero-table.webp. */
+  heroSky: "#B4E9FD",
 };
 
 const dark: typeof light = {
@@ -58,6 +60,7 @@ const dark: typeof light = {
   danger: "#F07AA8",
   dangerFill: "#3A1626",
   sky: "#16384A",
+  heroSky: light.heroSky,
 };
 
 export type Palette = typeof light;
