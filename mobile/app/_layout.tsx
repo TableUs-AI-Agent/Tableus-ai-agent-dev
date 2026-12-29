@@ -5,6 +5,7 @@ import { SplashScreen, Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { iconFonts } from "@/components/icon";
 import { pendingJoin } from "@/lib/links";
@@ -24,7 +25,9 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <Navigator />
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <Navigator />
+        </GestureHandlerRootView>
       </SessionProvider>
     </QueryClientProvider>
   );
@@ -49,7 +52,8 @@ function Navigator() {
   const signedIn = session.status === "signed-in";
   // A failed profile read keeps the person inside so the screens can offer a retry.
   const resolved = linksReady && session.status !== "loading" && (!signedIn || me.isFetched || me.isError);
-  const ready = signedIn && (Boolean(me.data) || (me.isError && me.data === undefined));
+  // isFetched holds through a retry, which isError doesn't: losing every signed-in screen would land on Join.
+  const ready = signedIn && me.isFetched && me.data !== null;
   const needsProfile = signedIn && me.data === null;
 
   useEffect(() => {
@@ -78,7 +82,7 @@ function Navigator() {
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={ready}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ title: "Home", headerShown: false }} />
           <Stack.Screen name="crew" options={{ title: "Crew" }} />
           <Stack.Screen name="plan/[id]" options={{ title: "" }} />
           <Stack.Screen name="new-plan" options={{ presentation: "modal", title: "Start a plan" }} />

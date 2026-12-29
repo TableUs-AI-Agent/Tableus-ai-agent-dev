@@ -33,29 +33,38 @@ mobile rules on top of it. Tokens live in `src/theme.ts`, parts in
   get a filled plus between Places and Crews that opens the new-plan sheet.
   Hide the bar during a pending invite. At large text sizes keep the symbols
   and accessibility labels. Leave room for the pill at the end of every list.
-  Each tab keeps its native stack and collapsing iOS title. Switch instantly
+  Each tab keeps its native stack and a compact in-page title. Switch instantly
   and tap again to return to the root or scroll to the top. Plan, crew and
   join screens push above the tabs. Wishes open in a modal.
-- **Plans.** Most recently updated first. Lead an empty list with Pip on a
-  sky band and Start a plan. Invite-only accounts get the link explanation.
-  Keep Start a plan above history when every dinner is decided.
+- **Plans is a little world.** Every dinner in play stands on a felt planet
+  as the plush object for its stage, with its ticket in front. A swipe or a tap
+  on a neighbor turns the planet one dinner; planet, objects, ticket, clouds
+  and Pip all follow one shared position (`plan-world.tsx`). It rolls in once,
+  ticks a haptic as each dinner arrives, and turns to a new plan. Tapping the
+  ticket opens the plan. Clouds by day, stars in dark mode. With nothing in
+  play Pip stands on the planet: holding a card for a first plan, napping when
+  every dinner is decided or the network is down. The page-colored sheet below
+  lists every dinner in play (when there's more than one) and then the decided
+  ones, so nothing needs a swipe to reach. VoiceOver reads the front ticket,
+  with Next and Previous dinner actions. `scripts/planet_art.py` draws the
+  planet; its light is radial so it can spin.
 - **Places.** Been and Want to try share a flat segmented control. Been opens
   the dinner and shares its return vote with the ticket. Only new picks get
   a bookmark, separate from ranking. Saved places get Directions and a
   bookmark to remove them. Reuse the photo and credits in both lists.
 - **Crews.** Overlapping faces, names, dinner count and last plan. Show the
-  full group and link to the last plan on a push. Name everyone who will
-  be notified before creation.
+  full group and link to the last plan on a push. A crew plan shares an
+  invite link.
 - **You.** Avatar and saved name, three counts, then name and standing tastes,
   AI suggestions, About and account actions. Pull to refresh the counts.
-- **The picture leads.** Plans still in play are poster cards: art band on
-  top, the stage as a white `Pill tone="onArt"` chip on the art, then the title
-  in the display face and one `Meta` icon row (place, people, time). Picks put
-  "Top match" on the photo the same way. Decided plans stay compact rows.
+- **The picture leads.** Picks put "Top match" on the photo as a white
+  `Pill tone="onArt"` chip, then the title in the display face and one `Meta`
+  icon row. Lists stay compact rows.
 - **Next step is docked.** The plan screen keeps the viewer's next action in a
   `Footer`: add wishes, share the link, get picks, the vote tray (your three
   slots with photos and who has voted), or Directions and Share once decided.
-- **The chosen place is a ticket**: photo, a perforated edge with notches, then
+- **Dinners are tickets.** `Ticket` has real notches, so the planet shows
+  through. The chosen place is a ticket too: photo, a perforated edge with notches, then
   the details and the faces of everyone at the table.
 - **References.** Patterns come from Apple Invites, Partiful, Resy, OpenTable,
   Beli, Luma and Airbnb (App Store screenshots, October 2026).

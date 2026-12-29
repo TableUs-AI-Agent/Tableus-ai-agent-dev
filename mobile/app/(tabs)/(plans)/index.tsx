@@ -1,21 +1,25 @@
 import type { PlanSummary } from "@tableus/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useIsFocused, useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, useWindowDimensions, View } from "react-native";
 
-import { SpotArt, SpotTile } from "@/components/art";
-import { Pip } from "@/components/pip";
-import { QueryError, TabList } from "@/components/tab-list";
-import { Body, Button, Card, Centered, Footnote, Heading, Icon, Meta, Pill, PressScale, Title, useLargeText } from "@/components/ui";
+import { SpotTile } from "@/components/art";
+import type { PipPose } from "@/components/pip";
+import { PlanWorld } from "@/components/plan-world";
+import { QueryError, StatusScrim, useTabScroll } from "@/components/tab-list";
+import { Ticket } from "@/components/ticket";
+import { Body, Button, Centered, Footnote, Heading, Icon, Meta, Pill, PressScale, useLargeText } from "@/components/ui";
 import { api } from "@/lib/api";
 import { since } from "@/lib/format";
+import { arrangePlans } from "@/lib/plans";
 import { useKeys, useMe, usePendingJoin } from "@/lib/session";
-import { elevation, fonts, radius, space, textScale, tiles, usePalette } from "@/theme";
+import { elevation, fonts, radius, space, textScale, usePalette } from "@/theme";
 
 const STATUS = {
-  collecting: { label: "Collecting wishes", icon: "text.bubble.fill", tone: "accent" },
-  voting: { label: "Voting", icon: "hand.raised.fill", tone: "butter" },
-  finalized: { label: "Decided", icon: "checkmark.seal.fill", tone: "success" },
+  collecting: { label: "Collecting wishes", icon: "text.bubble.fill", tone: "accent", spot: "wishes" },
+  voting: { label: "Voting", icon: "hand.raised.fill", tone: "butter", spot: "vote" },
+  finalized: { label: "Decided", icon: "checkmark.seal.fill", tone: "success", spot: "lock" },
 } as const;
 
 export default function Plans() {
@@ -25,10 +29,10 @@ export default function Plans() {
   const me = useMe();
   const invite = usePendingJoin();
   const focused = useIsFocused();
+  const { height } = useWindowDimensions();
   const plans = useQuery({ queryKey: keys.plans, queryFn: api.listPlans, subscribed: focused && !invite });
-  const canCreate = !!me.data?.can_create_plans;
-  const start = () => router.push("/new-plan");
-  const large = useLargeText();
+  const { contentContainerStyle, ...scroll } = useTabScroll<FlatList<PlanSummary>>();
+  const [refreshing, setRefreshing] = useState(false);
   if (invite) return (
     <Centered>
       <Stack.Screen options={{ headerShown: false }} />
@@ -36,102 +40,168 @@ export default function Plans() {
     </Centered>
   );
 
-  const list = [...(plans.data ?? [])].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
-  const active = list.filter((plan) => plan.status !== "finalized");
-  const decided = list.filter((plan) => plan.status === "finalized");
-  const historyOnly = !active.length && decided.length > 0;
+  async function refresh() {
+    setRefreshing(true);
+    try {
+      await plans.refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  const open = (plan: PlanSummary) => router.push(`/plan/${plan.id}`);
+  const { active, decided } = arrangePlans(plans.data ?? []);
+  // One plan in play already has the page to itself.
+  const listed = active.length > 1 ? active : [];
+  const rows = [...listed, ...decided];
+  const error = plans.error ?? me.error;
+  const retry = () => Promise.all([plans.error ? plans.refetch() : null, me.error ? me.refetch() : null]);
+
+  let pose: PipPose = "think";
+  let ticket: ReactNode = <LoadingTicket />;
+  if (error && !active.length) {
+    pose = "sleepy";
+    ticket = <QueryError error={error} retry={retry} />;
+  } else if (plans.data && me.data) {
+    const canCreate = me.data.can_create_plans;
+    pose = !canCreate ? "invite" : decided.length ? "sleepy" : "empty";
+    ticket = <StartTicket canCreate={canCreate} again={decided.length > 0} onStart={() => router.push("/new-plan")} />;
+  }
+
   return (
-    <>
-      <TabList
-        title="Plans"
-        query={plans}
-        header={me.isError ? <QueryError error={me.error} retry={() => me.refetch()} /> : historyOnly && me.data ? (
-          <Card style={{ flexDirection: large ? "column" : "row", alignItems: large ? "stretch" : "center" }}>
-            {large ? null : <SpotTile spot={canCreate ? "wishes" : "invite"} size={64} />}
-            <View style={{ flex: large ? undefined : 1, gap: space.sm }}>
-              {canCreate ? (
-                <>
-                  <Body style={{ fontWeight: "600" }}>Ready for the next one?</Body>
-                  <Button size="small" label="Start a plan" icon="plus" onPress={start} />
-                </>
-              ) : <Body muted>Got an invite? Open the link your friend sent you.</Body>}
-            </View>
-          </Card>
-        ) : null}
-        empty={me.data ? <Empty canCreate={canCreate} onStart={start} /> : <View />}
-        loading={<SkeletonCard />}
-        data={[...active, ...decided]}
+    <View style={{ flex: 1, backgroundColor: palette.sky }}>
+      <FlatList
+        {...scroll}
+        data={rows}
         keyExtractor={(plan) => plan.id}
-        renderItem={({ item, index }) => item.status !== "finalized" ? <PlanCard plan={item} /> : (
-          <View style={{ gap: space.sm + space.xs }}>
-            {index === active.length ? <Heading>Decided</Heading> : null}
-            <PlanRow plan={item} />
+        style={{ flex: 1, backgroundColor: rows.length ? palette.background : palette.sky }}
+        contentContainerStyle={{ paddingBottom: rows.length ? contentContainerStyle.paddingBottom : 0 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.text} />}
+        ListHeaderComponent={
+          <View>
+            {/* Pulling down shows more sky, not the page color. */}
+            <View style={{ position: "absolute", bottom: "100%", left: 0, right: 0, height: 1000, backgroundColor: palette.sky }} />
+            <PlanWorld
+              note={active.length ? `${active.length} ${active.length === 1 ? "dinner" : "dinners"} in play` : undefined}
+              plans={active}
+              onOpen={open}
+              renderTicket={(plan, move) => <PlanTicket plan={plan} onOpen={() => open(plan)} onMove={move} />}
+              pose={pose}
+              awake={focused}
+              minHeight={rows.length ? undefined : height}
+              bottom={rows.length ? radius.card : contentContainerStyle.paddingBottom}
+            >
+              {ticket}
+            </PlanWorld>
+            {rows.length ? (
+              // The list is a sheet of the page color pulled up over the planet.
+              <View style={{
+                height: radius.card, marginTop: -radius.card, backgroundColor: palette.background,
+                borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, borderCurve: "continuous",
+              }} />
+            ) : null}
+            {error && active.length ? (
+              <View style={{ paddingHorizontal: space.md, paddingBottom: space.md, backgroundColor: rows.length ? palette.background : palette.sky }}>
+                <QueryError error={error} retry={retry} />
+              </View>
+            ) : null}
+          </View>
+        }
+        renderItem={({ item, index }) => (
+          <View style={{ paddingHorizontal: space.md, paddingBottom: space.sm + space.xs, gap: space.sm + space.xs }}>
+            {index === 0 && listed.length ? <Heading>In play</Heading> : null}
+            {index === listed.length ? (
+              <View style={{ paddingTop: listed.length ? space.md : 0 }}><Heading>Decided</Heading></View>
+            ) : null}
+            <PlanRow plan={item} onOpen={() => open(item)} />
           </View>
         )}
       />
-    </>
+      <StatusScrim color={palette.sky} />
+    </View>
   );
 }
 
-// The chip on the art is white in both themes, so its icon takes the fixed tile colors.
-const STATUS_INK = { accent: tiles.radicchio, butter: tiles.butter, success: tiles.bottle } as const;
-
-/**
- * A plan still in play gets a poster card, the way invite apps lead with the picture:
- * the plush art for its stage on the table's sky, the stage as a chip on the art,
- * then the title in the display face and the facts on one icon row.
- */
-function PlanCard({ plan }: { plan: PlanSummary }) {
+function PlanTicket({ plan, onOpen, onMove }: { plan: PlanSummary; onOpen: () => void; onMove: (by: number) => void }) {
   const palette = usePalette();
-  const large = useLargeText();
-  const router = useRouter();
   const status = STATUS[plan.status];
-  const next = plan.status === "voting" ? "See the picks" : plan.participant_count === 1 ? "Invite friends, or get picks now" : "Open the plan";
+  const next = plan.status === "voting" ? "See the picks" : plan.participant_count === 1 ? "Invite friends, or get picks" : "Open the plan";
   const people = `${plan.participant_count} ${plan.participant_count === 1 ? "person" : "people"}`;
   return (
     <PressScale
       haptic={false}
       accessibilityLabel={`${plan.title}, ${status.label}, ${people}, ${plan.location_label}, ${next}`}
-      onPress={() => router.push(`/plan/${plan.id}`)}
-      style={{ borderRadius: radius.card, borderCurve: "continuous", backgroundColor: palette.surface, boxShadow: elevation.card, overflow: "hidden" }}
+      accessibilityActions={[{ name: "next", label: "Next dinner" }, { name: "previous", label: "Previous dinner" }]}
+      onAccessibilityAction={(name) => onMove(name === "next" ? 1 : -1)}
+      onPress={onOpen}
+      fill
     >
-      <View style={{ minHeight: large ? undefined : 128, backgroundColor: palette.sky, flexDirection: "row", justifyContent: "space-between", padding: space.sm + space.xs }}>
-        <View style={{ flex: 1, gap: space.sm }}>
-          <Pill tone="onArt" icon={status.icon} iconColor={STATUS_INK[status.tone]} label={status.label} />
-          {plan.viewer_is_organizer ? <Pill tone="onArt" icon="crown.fill" iconColor={STATUS_INK.butter} label="You're organizing" /> : null}
-        </View>
-        {/* At large text sizes the chips need the band's full width. */}
-        {large ? null : (
-          <View style={{ alignSelf: "flex-end", marginBottom: -space.lg, marginRight: space.xs }}>
-            <SpotArt spot={plan.status === "voting" ? "vote" : "wishes"} size={108} />
+      <Ticket stub={
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          <Text maxFontSizeMultiplier={textScale.label} style={{ flex: 1, fontSize: 17, fontWeight: "700", color: palette.accent }}>{next}</Text>
+          <View style={{ width: 36, height: 36, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: palette.accent }}>
+            <Icon name="arrow.right" fallback="→" size={16} color={palette.onAccent} weight="bold" />
           </View>
-        )}
-      </View>
-      <View style={{ padding: space.md, gap: space.sm }}>
-        <Text maxFontSizeMultiplier={textScale.display} style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 29, color: palette.text }}>{plan.title}</Text>
+        </View>
+      }>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+          <Pill tone={status.tone} icon={status.icon} label={status.label} />
+          {plan.viewer_is_organizer ? <Pill icon="crown.fill" label="Organizer" /> : null}
+        </View>
+        <Text numberOfLines={2} maxFontSizeMultiplier={textScale.display} style={{ fontFamily: fonts.display, fontSize: 32, lineHeight: 31, color: palette.text }}>{plan.title}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.md, rowGap: space.xs }}>
           <Meta icon="mappin.and.ellipse" label={plan.location_label} />
           <Meta icon="person.2.fill" label={String(plan.participant_count)} />
           <Meta icon="clock" label={since(plan.updated_at)} />
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingTop: space.xs }}>
-          <Text maxFontSizeMultiplier={textScale.label} style={{ flexShrink: 1, fontSize: 15, fontWeight: "600", color: palette.accent }}>{next}</Text>
-          <Icon name="chevron.right" fallback="›" size={12} color={palette.accent} weight="semibold" />
-        </View>
-      </View>
+      </Ticket>
     </PressScale>
   );
 }
 
-function PlanRow({ plan }: { plan: PlanSummary }) {
+/** Nothing is in play: how to get the first dinner, or the next one, onto the planet. */
+function StartTicket({ canCreate, again, onStart }: { canCreate: boolean; again: boolean; onStart: () => void }) {
   const palette = usePalette();
-  const router = useRouter();
+  const title = !canCreate ? "Got an invite?" : again ? "Ready for the next one?" : "Who's coming to dinner?";
+  return (
+    <Ticket stub={canCreate
+      ? <Button label="Start a plan" icon="plus" onPress={onStart} />
+      : <Footnote>Your dinners will stand on this planet.</Footnote>}
+    >
+      <Text accessibilityRole="header" maxFontSizeMultiplier={textScale.display} style={{ fontFamily: fonts.display, fontSize: 32, lineHeight: 31, color: palette.text }}>{title}</Text>
+      <Body muted>{!canCreate
+        ? "Open the link your friend sent you to join their plan."
+        : again ? "Pip is napping until you start another plan."
+          : "Pick a neighborhood and get four places that fit. Invite friends by link so Pip plans for everyone."}</Body>
+      {canCreate && !again ? <Footnote>Got an invite? Open the link your friend sent you.</Footnote> : null}
+    </Ticket>
+  );
+}
+
+function LoadingTicket() {
+  const palette = usePalette();
+  const bar = { borderRadius: radius.pill, backgroundColor: palette.fill };
+  return (
+    <View accessible accessibilityLabel="Loading plans">
+      <Ticket stub={<View style={{ height: 36, justifyContent: "center" }}><View style={[bar, { width: "45%", height: 16 }]} /></View>}>
+        <View style={[bar, { width: "40%", height: 24 }]} />
+        <View style={[bar, { width: "75%", height: 26 }]} />
+        <View style={[bar, { width: "60%", height: 14 }]} />
+      </Ticket>
+    </View>
+  );
+}
+
+function PlanRow({ plan, onOpen }: { plan: PlanSummary; onOpen: () => void }) {
+  const palette = usePalette();
   const large = useLargeText();
+  const status = STATUS[plan.status];
+  const decided = plan.status === "finalized";
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${plan.title}, decided, ${plan.location_label}. See the chosen place`}
-      onPress={() => router.push(`/plan/${plan.id}`)}
+      accessibilityLabel={`${plan.title}, ${status.label}, ${plan.location_label}${decided ? ". See the chosen place" : ""}`}
+      onPress={onOpen}
     >
       {({ pressed }) => (
         <View style={{
@@ -139,49 +209,17 @@ function PlanRow({ plan }: { plan: PlanSummary }) {
           borderRadius: radius.card, borderCurve: "continuous", boxShadow: elevation.card,
           backgroundColor: pressed ? palette.fill : palette.surface,
         }}>
-          {large ? null : <SpotTile spot="lock" size={56} />}
+          {large ? null : <SpotTile spot={status.spot} size={56} />}
           <View style={{ flex: 1, gap: space.xs }}>
             <Text numberOfLines={large ? undefined : 2} style={{ fontSize: 17, fontWeight: "700", color: palette.text }}>{plan.title}</Text>
-            <Meta icon="mappin.and.ellipse" label={plan.location_label} />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.md, rowGap: space.xs }}>
+              {decided ? null : <Meta icon={status.icon} label={status.label} />}
+              <Meta icon="mappin.and.ellipse" label={plan.location_label} />
+            </View>
           </View>
           <Icon name="chevron.right" fallback="›" size={13} color={palette.secondary} weight="semibold" />
         </View>
       )}
     </Pressable>
-  );
-}
-
-function SkeletonCard() {
-  const palette = usePalette();
-  return (
-    <View accessible accessibilityLabel="Loading plans" style={{ borderRadius: radius.card, borderCurve: "continuous", backgroundColor: palette.surface, overflow: "hidden" }}>
-      <View style={{ height: 128, backgroundColor: palette.fill }} />
-      <View style={{ padding: space.md, gap: space.sm }}>
-        <View style={{ width: "60%", height: 22, borderRadius: 8, backgroundColor: palette.fill }} />
-        <View style={{ width: "80%", height: 12, borderRadius: 6, backgroundColor: palette.fill }} />
-        <View style={{ width: "40%", height: 14, borderRadius: 7, backgroundColor: palette.fill }} />
-      </View>
-    </View>
-  );
-}
-
-function Empty({ canCreate, onStart }: { canCreate: boolean; onStart: () => void }) {
-  const palette = usePalette();
-  return (
-    <View style={{ gap: space.md }}>
-      <Card style={{ overflow: "hidden", padding: 0, gap: 0 }}>
-        <View style={{ backgroundColor: palette.sky, alignItems: "center", paddingTop: space.sm }}>
-          <Pip pose={canCreate ? "empty" : "invite"} size={168} />
-        </View>
-        <View style={{ padding: space.lg, gap: space.md }}>
-          <Title size={36}>{canCreate ? "Who's coming to dinner?" : "Got an invite?"}</Title>
-          <Body muted>{canCreate
-            ? "Pick a neighborhood and get four places that fit. Invite friends by link so Pip plans for everyone."
-            : "Open the link your friend sent you to join their plan."}</Body>
-          {canCreate ? <Button label="Start a plan" icon="plus" onPress={onStart} /> : null}
-        </View>
-      </Card>
-      {canCreate ? <Footnote style={{ textAlign: "center" }}>Got an invite? Open the link your friend sent you.</Footnote> : null}
-    </View>
   );
 }

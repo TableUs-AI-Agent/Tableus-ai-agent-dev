@@ -29,10 +29,10 @@ export function PageTitle({ children }: { children: string }) {
 }
 
 /** Keeps scrolled content from showing behind the status bar. */
-export function StatusScrim() {
+export function StatusScrim({ color }: { color?: string }) {
   const palette = usePalette();
   const { top } = useSafeAreaInsets();
-  return <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: top, backgroundColor: palette.background }} />;
+  return <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: top, backgroundColor: color ?? palette.background }} />;
 }
 
 export function useTabScroll<T extends FlatList | ScrollView>(gap?: number) {
@@ -79,12 +79,11 @@ type TabListProps<T> = Pick<FlatListProps<T>, "data" | "keyExtractor" | "renderI
   title: string;
   header?: ReactElement | null;
   empty: ReactElement;
-  loading?: ReactElement;
   query: { isPending: boolean; error: unknown; refetch: () => Promise<unknown> };
 };
 
 /** Leave existing rows in place if a refresh fails. */
-export function TabList<T>({ title, header, query, empty, loading, ...list }: TabListProps<T>) {
+export function TabList<T>({ title, header, query, empty, ...list }: TabListProps<T>) {
   const palette = usePalette();
   const scroll = useTabScroll<FlatList<T>>();
   const [refreshing, setRefreshing] = useState(false);
@@ -111,7 +110,7 @@ export function TabList<T>({ title, header, query, empty, loading, ...list }: Ta
         </View>
       }
       ItemSeparatorComponent={Separator}
-      ListEmptyComponent={query.isPending ? loading ?? <ActivityIndicator color={palette.text} /> : query.error ? null : empty}
+      ListEmptyComponent={query.isPending ? <ActivityIndicator color={palette.text} /> : query.error ? null : empty}
     />
     <StatusScrim />
     </View>
