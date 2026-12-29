@@ -37,6 +37,12 @@ Prompts that mention Pip are sent with `prompts/_pip-reference.jpg` so new
 poses stay on model. After generating, `python3 scripts/art_export.py` sizes
 everything into the apps.
 
+## The Plans planet
+
+`python3 scripts/planet_art.py` draws the felt planet and cuts the clouds out of
+the hero, straight into `mobile/assets/art/`. It needs numpy and Pillow, and no
+image model.
+
 ## Where art goes
 
 | Art | Web | Mobile |

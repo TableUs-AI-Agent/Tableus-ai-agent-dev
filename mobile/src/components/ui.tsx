@@ -101,7 +101,7 @@ export function ErrorText({ children }: { children: ReactNode }) {
 }
 
 /** Scales slightly on press-in, like native buttons and cards. */
-export function PressScale({ children, onPress, disabled, style, accessibilityLabel, accessibilityHint, accessibilityState, haptic = true }: {
+export function PressScale({ children, onPress, disabled, style, accessibilityLabel, accessibilityHint, accessibilityState, accessibilityActions, onAccessibilityAction, haptic = true, fill = false }: {
   children: ReactNode;
   onPress?: () => void;
   disabled?: boolean;
@@ -109,7 +109,11 @@ export function PressScale({ children, onPress, disabled, style, accessibilityLa
   accessibilityLabel?: string;
   accessibilityHint?: string;
   accessibilityState?: { selected?: boolean; disabled?: boolean };
+  accessibilityActions?: { name: string; label: string }[];
+  onAccessibilityAction?: (name: string) => void;
   haptic?: boolean;
+  /** Take the height the parent gives, for cards that line up in a row. */
+  fill?: boolean;
 }) {
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
@@ -119,7 +123,10 @@ export function PressScale({ children, onPress, disabled, style, accessibilityLa
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled, ...accessibilityState }}
+      accessibilityActions={accessibilityActions}
+      onAccessibilityAction={onAccessibilityAction ? (event) => onAccessibilityAction(event.nativeEvent.actionName) : undefined}
       disabled={disabled}
+      style={fill ? { flexGrow: 1 } : undefined}
       onPressIn={() => scale.set(withTiming(0.97, PRESS))}
       onPressOut={() => scale.set(withTiming(1, PRESS))}
       onPress={() => {
@@ -127,7 +134,7 @@ export function PressScale({ children, onPress, disabled, style, accessibilityLa
         onPress?.();
       }}
     >
-      <Animated.View style={[style, animated, disabled ? { opacity: 0.45 } : null]}>{children}</Animated.View>
+      <Animated.View style={[style, fill ? { flexGrow: 1 } : null, animated, disabled ? { opacity: 0.45 } : null]}>{children}</Animated.View>
     </Pressable>
   );
 }

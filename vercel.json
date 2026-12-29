@@ -26,7 +26,8 @@
       "codex/mobile-design-references": false,
       "codex/production-environment": false,
       "codex/app-store-listing": false,
-      "codex/onboarding-home-redesign": false
+      "codex/onboarding-home-redesign": false,
+      "codex/plans-redesign": false
     }
   },
   "framework": "nextjs",
